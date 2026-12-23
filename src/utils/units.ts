@@ -69,7 +69,9 @@ const TIME: Pair[] = [
 ];
 
 const FILL = (zh: boolean) => (zh ? '填入正確的數字' : 'Fill in the number');
-const swapOf = (p: Pair, zh: boolean): Visual => ({ kind: 'swap', big: (zh ? p.zh : p.en)[0], small: (zh ? p.zh : p.en)[1], factor: p.factor });
+const FILL2 = (zh: boolean) => (zh ? '填入正確的數字' : 'Fill in the numbers');
+const single = (unit: string) => (unit === 'days' ? 'day' : unit);
+const swapOf = (p: Pair, zh: boolean): Visual => ({ kind: 'swap', big: single((zh ? p.zh : p.en)[0]), small: (zh ? p.zh : p.en)[1], factor: p.factor });
 /** The small part: sometimes tiny, because "3 km 50 m = 350 m" is the classic mistake. */
 const smallPart = (r: Rng, factor: number) => (factor >= 100 && r() < 0.4 ? int(r, 1, factor / 10 - 1) : int(r, 1, factor - 1));
 
@@ -79,7 +81,7 @@ function conversions(pairs: Pair[]): Maker[] {
             const p = pick(r, pairs);
             const [B, S] = zh ? p.zh : p.en;
             const a = int(r, 2, 9);
-            return one({ ask: FILL(zh), line: `${a} ${B} = [0] ${S}`, answers: [a * p.factor], visual: swapOf(p, zh), hint: zh ? `1 ${B}是幾${S}？` : `How many ${S} are 1 ${B}?`, explain: `${p.factor} × ${a} = ${a * p.factor}` });
+            return one({ ask: FILL(zh), line: `${a} ${B} = [0] ${S}`, answers: [a * p.factor], visual: swapOf(p, zh), hint: zh ? `1 ${B}是幾${S}？` : `How many ${S} are in 1 ${single(B)}?`, explain: `${p.factor} × ${a} = ${a * p.factor}` });
         },
         (r, zh) => {
             const p = pick(r, pairs);
@@ -94,13 +96,13 @@ function conversions(pairs: Pair[]): Maker[] {
             const a = int(r, 2, 9);
             const b = smallPart(r, p.factor);
             const n = a * p.factor + b;
-            return one({ ask: FILL(zh), line: `${n} ${S} = [0] ${B} [1] ${S}`, answers: [a, b], visual: swapOf(p, zh), hint: zh ? `${n} 裡面有幾個 ${p.factor}？剩下多少？` : `How many times does ${p.factor} fit into ${n}? What is left?`, explain: `${n} = ${p.factor} × ${a} + ${b}` });
+            return one({ ask: FILL2(zh), line: `${n} ${S} = [0] ${B} [1] ${S}`, answers: [a, b], visual: swapOf(p, zh), hint: zh ? `${n} 裡面有幾個 ${p.factor}？剩下多少？` : `How many times does ${p.factor} fit into ${n}? What is left?`, explain: `${n} = ${p.factor} × ${a} + ${b}` });
         },
         (r, zh) => {
             const p = pick(r, pairs);
             const [B, S] = zh ? p.zh : p.en;
             const a = int(r, 2, 9);
-            return one({ ask: FILL(zh), line: `${a * p.factor} ${S} = [0] ${B}`, answers: [a], visual: swapOf(p, zh), hint: zh ? `${p.factor} ${S}才是 1 ${B}` : `${p.factor} ${S} make 1 ${B}`, explain: `${a * p.factor} ÷ ${p.factor} = ${a}` });
+            return one({ ask: FILL(zh), line: `${a * p.factor} ${S} = [0] ${B}`, answers: [a], visual: swapOf(p, zh), hint: zh ? `${p.factor} ${S}是 1 ${B}` : `${p.factor} ${S} make 1 ${single(B)}`, explain: `${a * p.factor} ÷ ${p.factor} = ${a}` });
         },
     ];
 }
@@ -116,8 +118,8 @@ const compoundSums: Maker[] = [
         const [a1, a2] = [int(r, 1, 6), int(r, 1, 6)];
         const rest = b1 + b2 - f;
         return one({
-            ask: FILL(zh), line: `${a1} ${B} ${b1} ${S} + ${a2} ${B} ${b2} ${S} = [0] ${B} [1] ${S}`, answers: [a1 + a2 + 1, rest], visual: swapOf(p, zh),
-            hint: zh ? `先加${S}，滿 ${f} 就換成 1 ${B}` : `Add the ${S} first; ${f} ${S} become 1 ${B}`, explain: zh ? `${b1} + ${b2} = ${b1 + b2}，就是 1 ${B} ${rest} ${S}` : `${b1} + ${b2} = ${b1 + b2}, which is 1 ${B} ${rest} ${S}`,
+            ask: FILL2(zh), line: `${a1} ${B} ${b1} ${S} + ${a2} ${B} ${b2} ${S} = [0] ${B} [1] ${S}`, answers: [a1 + a2 + 1, rest], visual: swapOf(p, zh),
+            hint: zh ? `先加${S}，滿 ${f} 就換成 1 ${B}` : `Add the ${S} first; ${f} ${S} become 1 ${single(B)}`, explain: zh ? `${b1} + ${b2} = ${b1 + b2}，就是 1 ${B} ${rest} ${S}` : `${b1} + ${b2} = ${b1 + b2}, which is 1 ${B} ${rest} ${S}`,
         });
     },
     (r, zh) => {
@@ -129,7 +131,7 @@ const compoundSums: Maker[] = [
         const a2 = int(r, 1, 5);
         const a1 = a2 + int(r, 2, 5);
         return one({
-            ask: FILL(zh), line: `${a1} ${B} ${b1} ${S} − ${a2} ${B} ${b2} ${S} = [0] ${B} [1] ${S}`, answers: [a1 - a2 - 1, f + b1 - b2], visual: swapOf(p, zh),
+            ask: FILL2(zh), line: `${a1} ${B} ${b1} ${S} − ${a2} ${B} ${b2} ${S} = [0] ${B} [1] ${S}`, answers: [a1 - a2 - 1, f + b1 - b2], visual: swapOf(p, zh),
             hint: zh ? `${S}不夠減，拿 1 ${B}換成 ${f} ${S}` : `Not enough ${S}: change 1 ${B} into ${f} ${S}`, explain: `${f} + ${b1} − ${b2} = ${f + b1 - b2}${zh ? '，' : ', '}${a1} − 1 − ${a2} = ${a1 - 1 - a2}`,
         });
     },
@@ -144,7 +146,7 @@ const notTen = (r: Rng, lo: number, hi: number) => { const v = int(r, lo, hi); r
 const placeValue: Maker[] = [
     (r, zh) => {
         const h = pick(r, [int(r, 1, 9) * 10, notTen(r, 11, 98), int(r, 1, 9), 100 + notTen(r, 1, 98)]);
-        return one({ ask: zh ? '一大格是 1，塗色的是多少？' : 'One big square is 1. How much is coloured?', line: '[0]', answers: [h / 100], decimal: true, visual: { kind: 'grid', hundredths: h }, visualFirst: true, hint: zh ? '一整條是 0.1，一小格是 0.01' : 'A full strip is 0.1, a small square is 0.01', explain: zh ? `${h} 個 0.01 是 ${dec(h)}` : `${h} hundredths are ${dec(h)}` });
+        return one({ ask: zh ? '一大格是 1，塗色部分是多少？' : 'One big square is 1. How much is coloured?', line: '[0]', answers: [h / 100], decimal: true, visual: { kind: 'grid', hundredths: h }, visualFirst: true, hint: zh ? '一整條是 0.1，一小格是 0.01' : 'A full strip is 0.1, a small square is 0.01', explain: zh ? `${h} 個 0.01 是 ${dec(h)}` : `${h} hundredths are ${dec(h)}` });
     },
     (r, zh) => {
         const [a, b, c] = [int(r, 1, 9), int(r, 0, 9), int(r, 1, 9)];
@@ -160,7 +162,7 @@ const placeValue: Maker[] = [
         const names = zh ? ['個位', '十分位', '百分位'] : ['ones', 'tenths', 'hundredths'];
         const at = int(r, 0, 2);
         const text = `${d[0]}.${d[1]}${d[2]}`;
-        return one({ ask: zh ? `「${d[at]}」在哪一位？` : `Which place is the ${d[at]} in?`, line: text, options: names, right: names[at], hint: zh ? '從小數點開始往右數' : 'Count to the right from the point', explain: zh ? `${text} 的 ${d[at]} 在${names[at]}` : `In ${text} the ${d[at]} is in the ${names[at]}` });
+        return one({ ask: zh ? `「${d[at]}」在哪一位？` : `Which place is the ${d[at]} in?`, line: text, options: names, right: names[at], hint: zh ? '小數點左邊第一位是個位，右邊依序是十分位、百分位' : 'Just left of the point: ones. To the right: tenths, then hundredths', explain: zh ? `${text} 的 ${d[at]} 在${names[at]}` : `In ${text} the ${d[at]} is in the ${names[at]}` });
     },
 ];
 
@@ -180,7 +182,7 @@ const compareDecimals: Maker[] = [
         const a = int(r, 0, 8);
         const list = mix(r, [`${a}.${int(r, 6, 9)}`, `${a}.${int(r, 3, 5)}${int(r, 1, 9)}`, `${a}.0${int(r, 1, 9)}`]);
         const right = [...list].sort((x, y) => Number(y) - Number(x))[0];
-        return one({ ask: zh ? '哪一個最大？' : 'Which is the largest?', line: '', options: list, right, visual: { kind: 'column', rows: list.map((x) => Number(x).toFixed(2)), op: '' }, hint: zh ? '數字比較長，不一定比較大' : 'More digits does not mean larger', explain: zh ? `${right} 最大` : `${right} is the largest` });
+        return one({ ask: zh ? '哪一個最大？' : 'Which is the largest?', line: '', options: list, right, visual: { kind: 'column', rows: list.map((x) => Number(x).toFixed(2)), op: '' }, hint: zh ? '位數比較多，不一定比較大。先比十分位' : 'More digits do not always mean a larger number. Compare the tenths first', explain: zh ? `${right} 最大` : `${right} is the largest` });
     },
 ];
 
@@ -199,7 +201,7 @@ const decimalTimes: Maker[] = [1, 10].map((unit): Maker => (r, zh) => {
     const h = whole * unit;
     const places = whole * unit % 10 === 0 ? 1 : 2;
     const [shown, digits] = [dec(h), places === 1 ? h / 10 : h];
-    return one({ ask: zh ? '算出答案' : 'Work it out', line: `${shown} × ${n} = [0]`, answers: [(h * n) / 100], decimal: true, hint: zh ? `先算 ${digits} × ${n}，再點回小數點（${places} 位小數）` : `Do ${digits} × ${n} first, then put the point back (${places} ${places === 1 ? 'place' : 'places'})`, explain: `${digits} × ${n} = ${digits * n} → ${dec(h * n)}` });
+    return one({ ask: zh ? '算出答案' : 'Work it out', line: `${shown} × ${n} = [0]`, answers: [(h * n) / 100], decimal: true, hint: zh ? `先算 ${digits} × ${n}，再點上小數點（${places} 位小數）` : `Do ${digits} × ${n} first, then put the point back (${places} ${places === 1 ? 'place' : 'places'})`, explain: `${digits} × ${n} = ${digits * n} → ${dec(h * n)}` });
 });
 
 // ---------- fractions ----------
@@ -234,7 +236,7 @@ const sameDenominator: Maker[] = [
     (r, zh) => {
         const d = int(r, 4, 10);
         const [a, b] = [int(r, 1, d - 1), int(r, 1, d - 1)];
-        return one({ ask: EMPTY(zh), line: `${frac(a, d)} + ${frac(b, d)} = ${ANY}`, answers: [0, a + b, d], anyForm: true, visual: { kind: 'bars', rows: [{ num: a, den: d }, { num: b, den: d }] }, hint: zh ? '分母一樣，只要把分子加起來' : 'Same bottom number: only add the top numbers', explain: `${a} + ${b} = ${a + b} → ${mixed(a + b, d)}` });
+        return one({ ask: EMPTY(zh), line: `${frac(a, d)} + ${frac(b, d)} = ${ANY}`, answers: [0, a + b, d], anyForm: true, visual: { kind: 'bars', rows: [{ num: a, den: d }, { num: b, den: d }] }, hint: zh ? `分母不變，把分子加起來。{${d}/${d}} 就是 1` : `Keep the bottom number and add the top numbers. {${d}/${d}} is 1`, explain: `${a} + ${b} = ${a + b} → ${mixed(a + b, d)}` });
     },
     (r, zh) => {
         const d = int(r, 4, 10);
@@ -250,7 +252,7 @@ const sameDenominator: Maker[] = [
         const right = a > b ? '＞' : '＜';
         const text = (n: number) => (n > d && r() < 0.5 ? mixed(n, d) : frac(n, d));
         const [x, y] = [text(a), text(b)];
-        return one({ ask: zh ? '哪一個符號才對？' : 'Which sign is right?', line: `${x} ◯ ${y}`, options: ['＞', '＜', '＝'], right, visual: { kind: 'bars', rows: [{ num: a, den: d }, { num: b, den: d }] }, hint: zh ? '分母一樣時，看誰的份數多' : 'Same bottom number: who has more pieces?', explain: `${x} ${right} ${y}` });
+        return one({ ask: zh ? '哪一個符號才對？' : 'Which sign is right?', line: `${x} ◯ ${y}`, options: ['＞', '＜', '＝'], right, visual: { kind: 'bars', rows: [{ num: a, den: d }, { num: b, den: d }] }, hint: zh ? `1 是 ${d} 個 {1/${d}}。全部換成 {1/${d}}，哪一個比較多份？` : `1 is ${d} pieces of {1/${d}}. Count all the pieces: which number has more?`, explain: `${x} ${right} ${y}` });
     },
 ];
 
@@ -258,13 +260,13 @@ const fractionTimes: Maker[] = [
     (r, zh) => {
         const d = int(r, 3, 9);
         const [a, n] = [int(r, 1, d - 1), int(r, 2, 6)];
-        return one({ ask: EMPTY(zh), line: `${frac(a, d)} × ${n} = ${ANY}`, answers: [0, a * n, d], anyForm: true, visual: { kind: 'bars', rows: Array.from({ length: n }, () => ({ num: a, den: d })) }, hint: zh ? `${n} 個 ${frac(a, d)}，分子乘 ${n}，分母不變` : `${n} times ${frac(a, d)}: multiply the top, keep the bottom`, explain: `${a} × ${n} = ${a * n} → ${mixed(a * n, d)}` });
+        return one({ ask: EMPTY(zh), line: `${frac(a, d)} × ${n} = ${ANY}`, answers: [0, a * n, d], anyForm: true, visual: { kind: 'bars', rows: Array.from({ length: n }, () => ({ num: a, den: d })) }, hint: zh ? `分子乘 ${n}，分母不變；{${d}/${d}} 就是 1` : `Multiply only the top by ${n}. {${d}/${d}} is 1`, explain: `${a} × ${n} = ${a * n} → ${mixed(a * n, d)}` });
     },
     (r, zh) => {
         const d = int(r, 3, 7);
         const [w, a, n] = [int(r, 1, 2), int(r, 1, d - 1), int(r, 2, 4)];
         const top = (w * d + a) * n;
-        return one({ ask: EMPTY(zh), line: `{${w} ${a}/${d}} × ${n} = ${ANY}`, answers: [0, top, d], anyForm: true, visual: { kind: 'pies', num: w * d + a, den: d }, hint: zh ? '整數和分數分開乘，再合起來' : 'Multiply the whole number and the fraction, then add', explain: `${w} × ${n} + ${frac(a * n, d)} = ${mixed(top, d)}` });
+        return one({ ask: EMPTY(zh), line: `{${w} ${a}/${d}} × ${n} = ${ANY}`, answers: [0, top, d], anyForm: true, visual: { kind: 'pies', num: w * d + a, den: d }, hint: zh ? '整數和分數分開乘，再合起來；分數滿 1 就換成整數' : 'Multiply the whole number and the fraction, then add. A fraction of 1 or more gives another whole', explain: `${w} × ${n} + ${frac(a * n, d)} = ${mixed(top, d)}` });
     },
 ];
 
@@ -272,19 +274,21 @@ const equalFractions: Maker[] = [
     (r, zh) => {
         const d = int(r, 2, 6);
         const [n, k] = [int(r, 1, d - 1), int(r, 2, d > 4 ? 2 : 4)];
-        return one({ ask: zh ? '填入數字，讓兩個分數一樣大' : 'Make the fractions equal', line: `${frac(n, d)} = {[0]/${d * k}}`, answers: [n * k], visual: { kind: 'bars', rows: [{ num: n, den: d }, { num: 0, den: d * k }] }, visualFirst: true, hint: zh ? `分母變成 ${k} 倍，分子也要變成幾倍？` : `The bottom became ${k} times as large. And the top?`, explain: `${n} × ${k} = ${n * k}` });
+        return one({ ask: zh ? '填入數字，讓兩個分數一樣大' : 'Make the fractions equal', line: `${frac(n, d)} = {[0]/${d * k}}`, answers: [n * k], visual: { kind: 'bars', rows: [{ num: n, den: d }, { num: 0, den: d * k }] }, visualFirst: true, hint: zh ? `看圖：上面塗的一格，下面切成 ${k} 小格。塗一樣長要幾格？` : `Look at the bars: each part above is ${k} parts below. How many make the same length?`, explain: `${n} × ${k} = ${n * k}` });
     },
     (r, zh) => {
         const d = int(r, 2, 6);
         const [n, k] = [int(r, 1, d - 1), int(r, 2, d > 4 ? 2 : 4)];
-        return one({ ask: zh ? '填入數字，讓兩個分數一樣大' : 'Make the fractions equal', line: `${frac(n * k, d * k)} = {[0]/${d}}`, answers: [n], visual: { kind: 'bars', rows: [{ num: n * k, den: d * k }, { num: 0, den: d }] }, visualFirst: true, hint: zh ? `分母除以 ${k}，分子也要除以幾？` : `The bottom was divided by ${k}. And the top?`, explain: `${n * k} ÷ ${k} = ${n}` });
+        return one({ ask: zh ? '填入數字，讓兩個分數一樣大' : 'Make the fractions equal', line: `${frac(n * k, d * k)} = {[0]/${d}}`, answers: [n], visual: { kind: 'bars', rows: [{ num: n * k, den: d * k }, { num: 0, den: d }] }, visualFirst: true, hint: zh ? `看圖：上面 ${k} 小格和下面一格一樣長。塗一樣長要幾格？` : `Look at the bars: ${k} parts above are as long as one part below. How many make the same length?`, explain: `${n * k} ÷ ${k} = ${n}` });
     },
     (r, zh) => {
         const d = int(r, 2, 5);
         const [n, k] = [int(r, 1, d - 1), int(r, 2, 3)];
         const right = frac(n * k, d * k);
         const wrong = [frac(n + k, d + k), frac(n * k, d), frac(n, d * k)];
-        return one({ ask: zh ? `哪一個和 ${frac(n, d)} 一樣大？` : `Which one equals ${frac(n, d)}?`, line: '', options: mix(r, [right, wrong[0], wrong[1 + int(r, 0, 1)]]), right, visual: { kind: 'bars', rows: [{ num: n, den: d }, { num: n * k, den: d * k }] }, hint: zh ? '分子和分母要乘同一個數' : 'Multiply top and bottom by the same number', explain: `${frac(n, d)} = ${right}` });
+        const options = mix(r, [right, wrong[0], wrong[1 + int(r, 0, 1)]]);
+        const row = (text: string) => { const [num, den] = text.slice(1, -1).split('/').map(Number); return { num, den }; };
+        return one({ ask: zh ? `哪一個和 ${frac(n, d)} 一樣大？` : `Which one equals ${frac(n, d)}?`, line: '', options, right, visual: { kind: 'bars', rows: [{ num: n, den: d }, ...options.map(row)] }, visualFirst: true, hint: zh ? '最上面是題目，下面依序是三個選項。哪一條塗得和它一樣長？' : 'The top bar is the question, the others are the three choices. Which one is coloured just as far?', explain: `${frac(n, d)} = ${right}` });
     },
 ];
 
@@ -293,18 +297,18 @@ const equalFractions: Maker[] = [
 function easy(line: string, options: [string, string, string], answer: number, hint: [string, string]): (r: Rng, zh: boolean) => UnitQuestion {
     return (r, zh) => ({
         parts: [
-            { ask: zh ? '哪一個一樣大，而且比較好算？' : 'Which one is equal and easier?', line, options: mix(r, [...options]), right: options[0], hint: zh ? hint[0] : hint[1], explain: `${line} = ${options[0]}` },
-            { ask: zh ? '用好算的方法算出答案' : 'Now use the easy way', line: `${options[0]} = [0]`, answers: [answer], hint: zh ? hint[0] : hint[1], explain: `${options[0]} = ${answer}` },
+            { ask: zh ? '哪一個算式的答案和它一樣，而且比較好算？' : 'Which one has the same answer but is easier to work out?', line, options: mix(r, [...options]), right: options[0], hint: zh ? hint[0] : hint[1], explain: `${line} = ${options[0]}` },
+            { ask: zh ? '用好算的方法算出答案' : 'Now use the easy way', line: `${options[0]} = [0]`, answers: [answer], hint: zh ? '先算會變成整十、整百的部分，再算剩下的' : 'Start with the part that gives a round number, then do the rest', explain: `${options[0]} = ${answer}` },
         ],
     });
 }
 const easyWays: Maker[] = [
     (r, zh) => { const [a, b] = pick(r, [[25, 4], [125, 8], [50, 2]]); const n = int(r, 13, 39); return easy(`${a} × ${n} × ${b}`, [`${a} × ${b} × ${n}`, `${a} + ${b} × ${n}`, `(${a} + ${b}) × ${n}`], a * b * n, [`先找好朋友：${a} × ${b} = ${a * b}`, `Look for friends: ${a} × ${b} = ${a * b}`])(r, zh); },
-    (r, zh) => { const n = int(r, 12, 48); return easy(`99 × ${n}`, [`100 × ${n} − ${n}`, `100 × ${n} − 1`, `100 × ${n} + ${n}`], 99 * n, [`99 個 ${n} 比 100 個 ${n} 少一個 ${n}`, `99 times ${n} is one ${n} less than 100 times ${n}`])(r, zh); },
-    (r, zh) => { const n = int(r, 12, 48); return easy(`101 × ${n}`, [`100 × ${n} + ${n}`, `100 × ${n} + 1`, `100 × ${n} − ${n}`], 101 * n, [`101 個 ${n} 比 100 個 ${n} 多一個 ${n}`, `101 times ${n} is one ${n} more than 100 times ${n}`])(r, zh); },
+    (r, zh) => { const n = int(r, 12, 48); return easy(`99 × ${n}`, [`100 × ${n} − ${n}`, `100 × ${n} − 1`, `100 × ${n} + ${n}`], 99 * n, [`99 個 ${n} 和 100 個 ${n} 差多少？`, `99 groups of ${n}: how far is that from 100 groups?`])(r, zh); },
+    (r, zh) => { const n = int(r, 12, 48); return easy(`101 × ${n}`, [`100 × ${n} + ${n}`, `100 × ${n} + 1`, `100 × ${n} − ${n}`], 101 * n, [`101 個 ${n} 和 100 個 ${n} 差多少？`, `101 groups of ${n}: how far is that from 100 groups?`])(r, zh); },
     (r, zh) => { const b = notTen(r, 21, 78); const c = 100 - b; const a = 100 + notTen(r, 130, 480); return easy(`${a} − ${b} − ${c}`, [`${a} − (${b} + ${c})`, `${a} − ${b} + ${c}`, `${a} + (${b} + ${c})`], a - 100, [`一共要減掉多少？${b} + ${c} = 100`, `How much is taken away in all? ${b} + ${c} = 100`])(r, zh); },
     (r, zh) => { const a = notTen(r, 21, 78); const b = int(r, 123, 389); return easy(`${a} + ${b} + ${100 - a}`, [`${a} + ${100 - a} + ${b}`, `${a} × ${100 - a} + ${b}`, `${b} − ${a} − ${100 - a}`], 100 + b, [`先找加起來是 100 的兩個數`, `First find the two numbers that make 100`])(r, zh); },
-    (r, zh) => { const a = notTen(r, 21, 78); const n = int(r, 6, 19); /* below 100 − a, or a wrong option would be equal */ return easy(`${n} × ${a} + ${n} × ${100 - a}`, [`${n} × (${a} + ${100 - a})`, `${n} × ${a} × ${100 - a}`, `(${n} + ${a}) × ${100 - a}`], n * 100, [`${a} 個 ${n} 加上 ${100 - a} 個 ${n}，一共幾個 ${n}？`, `${a} times ${n} and ${100 - a} times ${n}: how many times ${n} in all?`])(r, zh); },
+    (r, zh) => { const a = notTen(r, 21, 78); const n = int(r, 6, 19); /* below 100 − a, or a wrong option would be equal */ return easy(`${n} × ${a} + ${n} × ${100 - a}`, [`${n} × (${a} + ${100 - a})`, `${n} × ${a} × ${100 - a}`, `(${n} + ${a}) × ${100 - a}`], n * 100, [`${a} 個 ${n} 加上 ${100 - a} 個 ${n}，一共幾個 ${n}？`, `${a} groups of ${n} and ${100 - a} groups of ${n}: how many groups in all?`])(r, zh); },
 ];
 
 const MAKERS: Record<string, Maker[]> = {

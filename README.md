@@ -3,7 +3,7 @@
 A small math practice game for two kinds of players. Practice earns coins; progress is tracked per skill.
 
 - **kinder** (about 5 years old): addition and subtraction within 5, 10 and 20, "make 10". English by default, big buttons, emoji objects as visual aid.
-- **grade4** (about 10 years old): large-integer add/subtract (with carries/borrows), multiplication, and division with remainder. zh-TW by default.
+- **grade4** (about 10 years old): large-integer add/subtract (with carries/borrows), multiplication, division with remainder, times tables, word problems, order of operations, units, decimals and fractions. zh-TW by default.
 
 Each player has their own mode, language, coins and skill statistics, saved in the browser (localStorage).
 
@@ -34,3 +34,12 @@ Kindergarten mode tracks every one-digit addition/subtraction fact, adapts quest
 
 ## Building blocks and the 3D island
 Coins buy building pieces (`src/data/blocks.ts`; every piece costs `BLOCK_PRICE`, about one practice session), which are placed on each player's own 3D island. Grid rules live in `src/utils/blockWorld.ts` (pure, tested), models and the three.js scene in `src/world3d/`. three.js is loaded only when the island opens. Plan for the next phases: `docs/roadmap.md`.
+The child can walk around the island (`src/utils/walk.ts`), finish building missions that unlock scenery (`src/data/missions.ts`, `src/data/islands.ts`), switch to night and take a photo.
+
+## Grade 4 topics
+- Word problems, one step at a time: `src/data/wordTemplates.ts`, `src/utils/wordProblem.ts`, `WordScreen`.
+- Order of operations: `src/utils/orderOps.ts`, `OrderScreen` (tap the operator that comes first).
+- Units, decimals, fractions, easy ways to calculate: `src/utils/units.ts`, `UnitScreen`. The tests recalculate every generated question independently.
+
+## Parent page and backup
+The parent page (from the player list) shows the week, frequent mistakes and one suggestion, and exports or imports a backup file (`src/utils/report.ts`, `src/utils/backup.ts`). Progress lives in one browser, so export it before changing devices.
