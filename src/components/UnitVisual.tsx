@@ -8,7 +8,7 @@ const EMPTY = '#ffffff';
 const Grid: React.FC<{ hundredths: number }> = ({ hundredths }) => {
     const squares = Math.max(1, Math.ceil(hundredths / 100));
     return (
-        <svg viewBox={`0 0 ${squares * 112 - 8} 104`} className="h-full max-h-[clamp(96px,18dvh,170px)] w-full" aria-hidden="true">
+        <svg viewBox={`0 0 ${squares * 112 - 8} 104`} className="h-full max-h-[clamp(96px,15.5dvh,170px)] w-full" aria-hidden="true">
             {Array.from({ length: squares }, (_, s) => (
                 <g key={s} transform={`translate(${s * 112 + 2} 2)`}>
                     {/* Filled column by column: a full column is 0.1. */}
