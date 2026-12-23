@@ -8,7 +8,7 @@ import { buildFactSession, buildKinderSession, checkAnswer, generateSession, typ
 import { fullEquation } from '../utils/equation';
 import { isTableTrackSkill } from '../utils/tracks';
 import { STEADY_BONUS, questionCoins, steadyBonus } from '../utils/rewards';
-import { ESTIMATE_EVERY, buildEstimate, findDoubt, roughly, type Doubt, type Estimate } from '../utils/estimate';
+import { ESTIMATE_EVERY, buildEstimate, canShowSize, findDoubt, roughly, type Doubt, type Estimate } from '../utils/estimate';
 import { classifyMistake, commonMistake, type MistakeKind, type MistakeOutcome } from '../utils/mistakes';
 import { QUESTION_COUNT, aidModeFor, insertRetry, realQuestionNumber, resolveSubmit, type AidMode } from '../utils/session';
 import { dayKey } from '../utils/streak';
@@ -97,7 +97,7 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
                 question,
                 isRetry: false,
                 aid: 'none' as const,
-                estimate: i % ESTIMATE_EVERY === 0 ? buildEstimate(question, Math.random) : undefined,
+                estimate: i % ESTIMATE_EVERY === 0 ? (buildEstimate(question, Math.random) ?? undefined) : undefined,
             }));
         }
         const facts = user?.facts ?? {};
@@ -124,7 +124,7 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
     const [estimated, setEstimated] = useState(false);
     const [estimateMiss, setEstimateMiss] = useState<number | null>(null);
     const [doubt, setDoubt] = useState<Doubt | null>(null);
-    const [doubted, setDoubted] = useState(false);
+    const [doubted, setDoubted] = useState<{ answer: string; remainder: string; mistakeId: number | null; kind: MistakeKind } | null>(null);
     const [firstTry, setFirstTry] = useState<FirstTry | null>(null);
     const [sessionMistakes, setSessionMistakes] = useState<{ kind: MistakeKind }[]>([]);
     const [caught, setCaught] = useState(0);
@@ -170,8 +170,12 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
     const unchanged = firstTry !== null && answer === firstTry.answer && remainder === firstTry.remainder;
 
     const chooseEstimate = (n: number) => {
-        if (n === currentItem?.estimate?.right) setEstimated(true);
-        else setEstimateMiss(n);
+        if (n !== currentItem?.estimate?.right) {
+            setEstimateMiss(n);
+            return;
+        }
+        startTimeRef.current = Date.now(); // estimating is not answering time
+        setEstimated(true);
     };
 
     const submit = () => {
@@ -196,13 +200,16 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
             const found = doubted ? null : findDoubt(current, given, givenRemainder);
             if (found) {
                 // Not counted as wrong yet: a quick look is exactly the habit we want.
-                log('nudged');
+                const nudge = log('nudged');
                 setDoubt(found);
-                setDoubted(true);
+                setDoubted({ answer, remainder, mistakeId: nudge.id, kind: nudge.kind });
                 audioService.playGentleIncorrect();
                 return;
             }
-            const { id, kind } = log('missed');
+            // The same answer again after the nudge is one mistake, not two.
+            const same = doubted?.answer === answer && doubted.remainder === remainder ? doubted : null;
+            if (same && same.mistakeId !== null) settleMistake(same.mistakeId, 'missed');
+            const { id, kind } = same ? { id: same.mistakeId, kind: same.kind } : log('missed');
             recordAnswer(skillId, false, timeMs);
             setCombo(0);
             setDoubt(null);
@@ -276,7 +283,7 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
                     setAidShown(false);
                     setEstimated(false);
                     setEstimateMiss(null);
-                    setDoubted(false);
+                    setDoubted(null);
                     setFirstTry(null);
                     setSteady(false);
                     setFeedback('none');
@@ -439,7 +446,7 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
                 )}
                 {feedback === 'none' && doubt && (
                     <div className={`${chip} text-lg font-black`} role="alert">
-                        🔍 {tp(`doubt_${doubt}`, lang, { n: fmt(doubt === 'remainder' ? current.right : roughly(current.answer)) })}
+                        🔍 {tp(doubt === 'size' && !canShowSize(current) ? 'doubt_sizePlain' : `doubt_${doubt}`, lang, { n: fmt(doubt === 'remainder' ? current.right : roughly(current.answer)) })}
                     </div>
                 )}
                 {feedback === 'none' && firstTry && (

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { classifyMistake, commonMistake, type MistakeKind } from './mistakes';
 import { generateSession, type Question } from './mathEngine';
-import { buildEstimate, findDoubt, roughly } from './estimate';
+import { buildEstimate, canShowSize, findDoubt, roughly } from './estimate';
 import { buildSpotSession } from './spot';
 
 function q(left: number, operator: Question['operator'], right: number, extra: Partial<Question> = {}): Question {
@@ -57,11 +57,14 @@ describe('commonMistake', () => {
 describe('estimates', () => {
     const everyMain = ['g_add_4', 'g_sub_4', 'g_add_6', 'g_sub_6', 'g_mul_21', 'g_mul_32', 'g_mul_42', 'g_div_21', 'g_div_32', 'g_div_41'];
     it('rounds to the leading digit', () => expect([8811, 102492, 9, 96].map(roughly)).toEqual([9000, 100000, 9, 100]));
-    it('always offers three clearly different sizes with one right one', () => {
+    it('offers three clearly different sizes and never shows the exact answer', () => {
         const rng = seeded(7);
         for (const id of everyMain) {
             for (const question of generateSession(id, 60, rng)) {
                 const e = buildEstimate(question, rng);
+                expect(e === null).toBe(!canShowSize(question));
+                if (!e) continue;
+                expect(e.options, question.key).not.toContain(question.answer);
                 expect(new Set(e.options).size, question.key).toBe(3);
                 expect(e.options).toContain(e.right);
                 expect(e.options.every((o) => Number.isInteger(o) && o >= 1)).toBe(true);

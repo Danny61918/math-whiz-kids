@@ -15,8 +15,12 @@ export function roughly(n: number): number {
     return Math.round(n / unit) * unit;
 }
 
-/** Three clearly different sizes to choose from; one is right. */
-export function buildEstimate(q: Question, rng: Rng): Estimate {
+/** The rounded size may be shown only when it does not give the answer away (one-digit quotients, 700...). */
+export const canShowSize = (q: Question): boolean => q.answer >= 10 && roughly(q.answer) !== q.answer;
+
+/** Three clearly different sizes to choose from; one is right. Null when the right size would be the answer itself. */
+export function buildEstimate(q: Question, rng: Rng): Estimate | null {
+    if (!canShowSize(q)) return null;
     const right = roughly(q.answer);
     const a = q.left ?? 0;
     const b = q.right ?? 0;
