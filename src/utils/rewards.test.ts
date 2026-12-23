@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCK_PRICE } from '../data/blocks';
-import { SPOT_SKILL, skills, specialSkills, specialTableSkills, tableSkills, type Skill } from '../data/skills';
+import { SPOT_SKILL, skills, specialSkills, specialTableSkills, tableSkills, unitSkills, wordSkills, isOrderSkill, isUnitSkill, type Skill } from '../data/skills';
 import { FACT_MASTERY_BONUS, questionCoins, sessionBonus, steadyBonus } from './rewards';
+import { ORDER_COUNT } from './orderOps';
 import { QUESTION_COUNT } from './session';
+import { unitCount } from './units';
+import { WORD_COUNT } from './wordProblem';
 
 const skill = (multiplier: number): Skill => ({ id: 'x', mode: 'grade4', nameKey: 'skill_g_add_4', order: 1, multiplier });
 const kinder = (multiplier: number): Skill => ({ id: 'k', mode: 'kinder', nameKey: 'skill_k_add_5', order: 1, multiplier });
@@ -39,6 +42,16 @@ describe('one practice buys about one block', () => {
             const steady = s.mode === 'grade4' ? Array.from({ length: n }, (_, i) => steadyBonus(i + 1)).reduce((x, y) => x + y) : 0;
             expect(Math.floor((sessionBonus(questionCoins(s) * n, n, n) + steady) / BLOCK_PRICE[s.mode]), s.id).toBeLessThanOrEqual(2);
         }
+    });
+});
+
+describe('practices with their own number of questions', () => {
+    const count = (id: string) => (isOrderSkill(id) ? ORDER_COUNT : isUnitSkill(id) ? unitCount(id) : WORD_COUNT);
+    it.each([...wordSkills, ...unitSkills].map((s) => [s.id, s] as const))('%s: an ordinary session buys one piece, a perfect one at most two', (id, s) => {
+        const n = count(id);
+        const ordinary = questionCoins(s) * Math.floor(n * 0.85) + questionCoins(s, true) * (n - Math.floor(n * 0.85));
+        expect(ordinary).toBeGreaterThanOrEqual(BLOCK_PRICE.grade4);
+        expect(Math.floor(sessionBonus(questionCoins(s) * n, n, n) / BLOCK_PRICE.grade4)).toBeLessThanOrEqual(2);
     });
 });
 

@@ -9,7 +9,7 @@ export interface Skill {
     order: number;
     multiplier: number;
     /** Unlock chain / recommendation track. Absent = 'main'. */
-    track?: 'main' | 'table' | 'word';
+    track?: 'main' | 'table' | 'word' | 'unit';
 }
 
 export const skills: Skill[] = [
@@ -59,6 +59,43 @@ export const wordSkills: Skill[] = [
 ];
 export const isWordSkill = (id: string): boolean => wordSkills.some((s) => s.id === id);
 
+/** Other grade 4 topics. Each has its own unlock chain. */
+export const unitGroups: { id: string; titleKey: TranslationKey; icon: string; skills: Skill[] }[] = [
+    { id: 'order', titleKey: 'unit_order', icon: '🧮', skills: [
+        { id: 'g_o1', mode: 'grade4', nameKey: 'skill_g_o1', order: 1, multiplier: 1.7, track: 'unit' },
+        { id: 'g_o2', mode: 'grade4', nameKey: 'skill_g_o2', order: 2, multiplier: 1.7, track: 'unit' },
+        { id: 'g_o3', mode: 'grade4', nameKey: 'skill_g_o3', order: 3, multiplier: 1.8, track: 'unit' },
+        { id: 'g_o4', mode: 'grade4', nameKey: 'skill_g_o4', order: 4, multiplier: 1.7, track: 'unit' },
+    ] },
+    { id: 'measure', titleKey: 'unit_measure', icon: '📏', skills: [
+        { id: 'g_u1', mode: 'grade4', nameKey: 'skill_g_u1', order: 1, multiplier: 1.0, track: 'unit' },
+        { id: 'g_u2', mode: 'grade4', nameKey: 'skill_g_u2', order: 2, multiplier: 1.0, track: 'unit' },
+        { id: 'g_u3', mode: 'grade4', nameKey: 'skill_g_u3', order: 3, multiplier: 1.1, track: 'unit' },
+        { id: 'g_u4', mode: 'grade4', nameKey: 'skill_g_u4', order: 4, multiplier: 1.3, track: 'unit' },
+    ] },
+    { id: 'decimal', titleKey: 'unit_decimal', icon: '🔹', skills: [
+        { id: 'g_dc1', mode: 'grade4', nameKey: 'skill_g_dc1', order: 1, multiplier: 1.0, track: 'unit' },
+        { id: 'g_dc2', mode: 'grade4', nameKey: 'skill_g_dc2', order: 2, multiplier: 1.0, track: 'unit' },
+        { id: 'g_dc3', mode: 'grade4', nameKey: 'skill_g_dc3', order: 3, multiplier: 1.2, track: 'unit' },
+        { id: 'g_dc4', mode: 'grade4', nameKey: 'skill_g_dc4', order: 4, multiplier: 1.3, track: 'unit' },
+    ] },
+    { id: 'fraction', titleKey: 'unit_fraction', icon: '🍕', skills: [
+        { id: 'g_f1', mode: 'grade4', nameKey: 'skill_g_f1', order: 1, multiplier: 1.1, track: 'unit' },
+        { id: 'g_f2', mode: 'grade4', nameKey: 'skill_g_f2', order: 2, multiplier: 1.2, track: 'unit' },
+        { id: 'g_f3', mode: 'grade4', nameKey: 'skill_g_f3', order: 3, multiplier: 1.3, track: 'unit' },
+        { id: 'g_f4', mode: 'grade4', nameKey: 'skill_g_f4', order: 4, multiplier: 1.2, track: 'unit' },
+    ] },
+];
+export const unitSkills: Skill[] = unitGroups.flatMap((g) => g.skills);
+export const isUnitSkill = (id: string): boolean => unitSkills.some((s) => s.id === id);
+/** Skills where the child picks the order of the steps; the other units fill in boxes. */
+export const isOrderSkill = (id: string): boolean => ['g_o1', 'g_o2', 'g_o3'].includes(id);
+/** The next skill of the same topic. */
+export function nextInUnit(id: string): string | undefined {
+    const list = unitGroups.find((g) => g.skills.some((s) => s.id === id))?.skills ?? [];
+    return list[list.findIndex((s) => s.id === id) + 1]?.id;
+}
+
 /** Grade 4 times-table ladder (its own sequential track). Never part of skillsForMode(). */
 export const tableSkills: Skill[] = [
     { id: 'g_x25', mode: 'grade4', nameKey: 'skill_g_x25', order: 1, multiplier: 1.0, track: 'table' },
@@ -89,5 +126,5 @@ export function skillsForMode(mode: UserMode): Skill[] {
 
 export function getSkill(id: string): Skill | undefined {
     if (id === SPOT_SKILL.id) return SPOT_SKILL;
-    return skills.find((s) => s.id === id) ?? wordSkills.find((s) => s.id === id) ?? specialSkills.find((s) => s.id === id) ?? tableSkills.find((s) => s.id === id) ?? specialTableSkills.find((s) => s.id === id);
+    return skills.find((s) => s.id === id) ?? wordSkills.find((s) => s.id === id) ?? unitSkills.find((s) => s.id === id) ?? specialSkills.find((s) => s.id === id) ?? tableSkills.find((s) => s.id === id) ?? specialTableSkills.find((s) => s.id === id);
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { REVIEW_SKILL_ID, SPOT_SKILL, TABLE_REVIEW_SKILL, skillsForMode, skillsForTrack, specialSkills, wordSkills, isWordSkill, type Skill } from '../data/skills';
+import { REVIEW_SKILL_ID, SPOT_SKILL, TABLE_REVIEW_SKILL, skillsForMode, skillsForTrack, specialSkills, wordSkills, isWordSkill, unitGroups, type Skill } from '../data/skills';
 import { useCurrentUser } from '../store/useGameStore';
 import { getMastery, getSkillMastery, recommendedSkillId, type Mastery } from '../utils/mastery';
 import { nameParts } from '../utils/skillName';
@@ -19,6 +19,8 @@ const LOCKED_TABLE_PREVIEW = 2;
 
 /** A word problem has several steps, so it may take three minutes and still count as mastered. */
 const WORD_MASTERY_MS = 180_000;
+/** Units need reading and several boxes or steps. */
+const UNIT_MASTERY_MS = 60_000;
 
 /** Users who dismissed the first-run times-table check card (until the page is reloaded). */
 const dismissedDiagnosticCard = new Set<string>();
@@ -104,14 +106,14 @@ export const MapScreen: React.FC<Props> = ({ onSelect, onBack, onAlbum, onOpenPa
     const renderCard = (skill: Skill, unlocked: boolean) => {
         const isReview = skill.id === REVIEW_SKILL_ID || skill.id === TABLE_REVIEW_SKILL.id;
         const stars = user.stars[skill.id] ?? 0;
-        const mastery: Mastery = isKinder || isTableTrackSkill(skill.id) ? getSkillMastery(skill.id, user.facts) : getMastery(user.skills[skill.id], isWordSkill(skill.id) ? WORD_MASTERY_MS : undefined);
+        const mastery: Mastery = isKinder || isTableTrackSkill(skill.id) ? getSkillMastery(skill.id, user.facts) : getMastery(user.skills[skill.id], isWordSkill(skill.id) ? WORD_MASTERY_MS : skill.track === 'unit' ? UNIT_MASTERY_MS : undefined);
         const name = t(skill.nameKey, lang);
         return (
             <SkillCard
                 key={skill.id}
                 skillId={skill.id}
                 name={name}
-                icon={skillIcon(skill.id)}
+                icon={unitGroups.find((g) => g.skills.includes(skill))?.icon ?? skillIcon(skill.id)}
                 lang={lang}
                 unlocked={unlocked}
                 recommended={skill.id === recommended}
@@ -125,26 +127,20 @@ export const MapScreen: React.FC<Props> = ({ onSelect, onBack, onAlbum, onOpenPa
         );
     };
 
-    // Table track: every unlocked skill, the next LOCKED_TABLE_PREVIEW locked ones, then one "more to unlock" row.
-    const tableCards: React.ReactNode[] = [];
-    let lockedShown = 0;
-    let hiddenLocked = 0;
-    tableList.forEach((skill, i) => {
-        const unlocked = isSkillUnlocked(tableList, user.stars, i);
-        if (!unlocked && lockedShown >= LOCKED_TABLE_PREVIEW) {
-            hiddenLocked++;
-            return;
-        }
-        if (!unlocked) lockedShown++;
-        tableCards.push(renderCard(skill, unlocked));
-    });
-    if (hiddenLocked > 0) {
-        tableCards.push(
+    /** Every unlocked skill, the next few locked ones, then one "more to unlock" row. */
+    const chainCards = (chain: Skill[], preview: number): React.ReactNode[] => {
+        const open = chain.filter((_, i) => isSkillUnlocked(chain, user.stars, i));
+        const locked = chain.filter((s) => !open.includes(s));
+        const cards = [...open.map((s) => renderCard(s, true)), ...locked.slice(0, preview).map((s) => renderCard(s, false))];
+        const hiddenLocked = locked.length - preview;
+        if (hiddenLocked <= 0) return cards;
+        cards.push(
             <div key="more" className="flex min-h-[48px] items-center justify-center rounded-[18px] border-[3px] border-dashed border-slate-500 bg-white/80 px-3 py-2 text-center text-base font-extrabold text-slate-800 sm:col-span-2">
                 🔒 {tp('moreToUnlock', lang, { n: hiddenLocked })}
             </div>,
         );
-    }
+        return cards;
+    };
 
     const bigBtn = isKinder ? 'min-h-[88px]' : 'min-h-[64px]';
     const trioBtn = `flex ${bigBtn} flex-col items-center justify-center gap-0.5 rounded-[18px] px-1 py-2 text-center text-base font-black leading-tight text-white border-b-[5px] transition active:translate-y-1 active:border-b-0`;
@@ -246,7 +242,7 @@ export const MapScreen: React.FC<Props> = ({ onSelect, onBack, onAlbum, onOpenPa
                             </div>
                             <div className="grid gap-2.5 sm:grid-cols-2">
                                 {tableReview && renderCard(tableReview, true)}
-                                {tableCards}
+                                {chainCards(tableList, LOCKED_TABLE_PREVIEW)}
                             </div>
                         </section>
 
@@ -258,6 +254,15 @@ export const MapScreen: React.FC<Props> = ({ onSelect, onBack, onAlbum, onOpenPa
                                 {wordSkills.map((skill, i) => renderCard(skill, isSkillUnlocked(wordSkills, user.stars, i)))}
                             </div>
                         </section>
+
+                        {unitGroups.map((g) => (
+                            <section key={g.id} aria-labelledby={`unit-${g.id}`} className="flex flex-col gap-2.5">
+                                <h2 id={`unit-${g.id}`} className="text-xl font-black leading-tight text-amber-950">
+                                    {t(g.titleKey, lang)}
+                                </h2>
+                                <div className="grid gap-2.5 sm:grid-cols-2">{chainCards(g.skills, 1)}</div>
+                            </section>
+                        ))}
 
                         <section aria-labelledby="big-numbers-title" className="flex flex-col gap-2.5">
                             <h2 id="big-numbers-title" className="text-xl font-black leading-tight text-amber-950">
