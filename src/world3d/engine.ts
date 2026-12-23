@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { getBlockPiece } from '../data/blocks';
-import { WORLD_SIZE, buildOccupancy, landingSpot, raycastWorld, rotatedSize, type CellHit, type Occupancy, type PlacedBlock, type Rotation, type Vec3 } from '../utils/blockWorld';
+import { WORLD_SIZE, buildOccupancy, fits, landingSpot, raycastWorld, rotatedSize, type CellHit, type Occupancy, type PlacedBlock, type Rotation, type Vec3 } from '../utils/blockWorld';
 import { addLights, buildPieceGeometry, createPieceMaterial } from './models';
 
 /** The piece in the player's hand. */
@@ -22,7 +22,7 @@ const TAP_SLOP = 10; // px; a finger that moved further is turning the camera
 const HALF = WORLD_SIZE / 2;
 const VIEW = { theta: Math.PI / 4, phi: 0.95, distance: 29 };
 const POP_MS = 260;
-const MAX_DISTANCE = 64;
+const MAX_DISTANCE = 84;
 
 const sameBlock = (a: PlacedBlock, b: PlacedBlock) => a.x === b.x && a.y === b.y && a.z === b.z && a.r === b.r && a.c === b.c && a.piece === b.piece;
 
@@ -50,6 +50,8 @@ export class WorldEngine {
     private occupancy: Occupancy = new Map();
     private held: HeldPiece | null = null;
     private selected: number | null = null;
+    /** Where the held piece waits while no finger or mouse points at the island (touch screens have no hover). */
+    private rest: Vec3 | null = null;
     private theta = VIEW.theta;
     private phi = VIEW.phi;
     private distance = VIEW.distance;
@@ -127,13 +129,16 @@ export class WorldEngine {
             if (animate && !this.calm) this.pops.set(b.id, performance.now());
         }
         this.blocks = blocks;
+        this.rest = null; // just placed: do not cover it with another preview
         this.refresh();
+        this.showGhost(null);
     }
 
     setHeld(held: HeldPiece | null): void {
         this.held = held;
-        this.showGhost(null);
         this.refresh();
+        this.rest = held ? this.restSpot(held) : null;
+        this.showGhost(null);
     }
 
     setSelected(id: number | null): void {
@@ -328,8 +333,20 @@ export class WorldEngine {
         return this.held && piece && hit ? landingSpot(this.occupancy, piece, this.held.r, hit) : null;
     }
 
-    private showGhost(spot: Vec3 | null): void {
+    /** A moved block waits where it stands (if the turned piece still fits); a new one in the middle of the view. */
+    private restSpot(held: HeldPiece): Vec3 | null {
+        const piece = getBlockPiece(held.piece);
+        if (!piece) return null;
+        const block = held.movingId === undefined ? undefined : this.meshes.get(held.movingId)?.block;
+        if (block && fits(this.occupancy, piece, held.r, [block.x, block.y, block.z])) return [block.x, block.y, block.z];
+        const x = block ? block.x + 0.5 : THREE.MathUtils.clamp(this.target.x + HALF, 0, WORLD_SIZE - 0.01);
+        const z = block ? block.z + 0.5 : THREE.MathUtils.clamp(this.target.z + HALF, 0, WORLD_SIZE - 0.01);
+        return landingSpot(this.occupancy, piece, held.r, { point: [x, 0, z], cell: [Math.floor(x), 0, Math.floor(z)], normal: [0, 1, 0], blockId: null });
+    }
+
+    private showGhost(pointed: Vec3 | null): void {
         const held = this.held;
+        const spot = pointed ?? this.rest;
         const piece = held && getBlockPiece(held.piece);
         const visible = Boolean(spot && piece);
         if (!visible && !this.ghost.visible) return;

@@ -200,7 +200,7 @@ const Island: React.FC<{ user: UserProfile; thumbs: Map<string, string> } & Prop
                     <div className="mx-auto flex max-w-full items-center gap-2 rounded-3xl short:order-2 short:mx-0 short:max-w-[56%] bg-white/95 p-2 shadow-lg">
                         <button onClick={() => setHeld({ ...held, r: nextTurn(held.r) })} className={`${toolBtn} text-sm bg-sky-700 text-white`}><span className="text-2xl leading-none">🔄</span>{t('turnBlock', lang)}</button>
                         {heldPiece.tint && <Swatches user={user} value={held.color} onPick={(color) => setHeld({ ...held, color })} />}
-                        <button onClick={() => setHeld(null)} className={`${toolBtn} text-sm bg-green-700 text-white`}><span className="text-2xl leading-none">✓</span>{t('dropHeld', lang)}</button>
+                        <button onClick={() => setHeld(null)} className={`${toolBtn} text-sm bg-slate-700 text-white`}><span className="text-2xl leading-none">✕</span>{t('dropHeld', lang)}</button>
                     </div>
                 )}
                 {!held && selected && selectedPiece && (
