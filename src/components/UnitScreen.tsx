@@ -149,7 +149,8 @@ export const UnitScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpenPac
     const showVisual = part.visual && (part.visualFirst || tried.length > 0);
     const upper = (
         <>
-            <p className="text-center text-lg font-black leading-tight text-amber-950">{part.ask.includes('{') ? <MathText text={part.ask} /> : part.ask}</p>
+            {/* On short screens the hint takes the place of the instruction, which was read already. */}
+            <p className={`text-center text-lg font-black leading-tight text-amber-950 ${boxes > 0 && tried.length > 0 ? '[@media(max-height:700px)]:hidden' : ''}`}>{part.ask.includes('{') ? <MathText text={part.ask} /> : part.ask}</p>
             {part.line && (
                 <div className="max-w-full rounded-3xl border-4 border-amber-900/20 bg-white px-3 py-2 text-center break-keep text-[clamp(22px,3.8dvh,34px)] font-black leading-[1.5] text-amber-950 shadow-lg" data-testid="line">
                     <MathText text={part.line} box={boxes > 0 ? box : undefined} />

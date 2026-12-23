@@ -146,7 +146,7 @@ const notTen = (r: Rng, lo: number, hi: number) => { const v = int(r, lo, hi); r
 const placeValue: Maker[] = [
     (r, zh) => {
         const h = pick(r, [int(r, 1, 9) * 10, notTen(r, 11, 98), int(r, 1, 9), 100 + notTen(r, 1, 98)]);
-        return one({ ask: zh ? '一大格是 1，塗色部分是多少？' : 'One big square is 1. How much is coloured?', line: '[0]', answers: [h / 100], decimal: true, visual: { kind: 'grid', hundredths: h }, visualFirst: true, hint: zh ? '一整條是 0.1，一小格是 0.01' : 'A full strip is 0.1, a small square is 0.01', explain: zh ? `${h} 個 0.01 是 ${dec(h)}` : `${h} hundredths are ${dec(h)}` });
+        return one({ ask: zh ? '一大格是 1，塗色部分是多少？' : 'One big square is 1. How much is blue?', line: '[0]', answers: [h / 100], decimal: true, visual: { kind: 'grid', hundredths: h }, visualFirst: true, hint: zh ? '一整條是 0.1，一小格是 0.01' : 'A full strip is 0.1, a small square is 0.01', explain: zh ? `${h} 個 0.01 是 ${dec(h)}` : `${h} hundredths are ${dec(h)}` });
     },
     (r, zh) => {
         const [a, b, c] = [int(r, 1, 9), int(r, 0, 9), int(r, 1, 9)];
@@ -266,7 +266,7 @@ const fractionTimes: Maker[] = [
         const d = int(r, 3, 7);
         const [w, a, n] = [int(r, 1, 2), int(r, 1, d - 1), int(r, 2, 4)];
         const top = (w * d + a) * n;
-        return one({ ask: EMPTY(zh), line: `{${w} ${a}/${d}} × ${n} = ${ANY}`, answers: [0, top, d], anyForm: true, visual: { kind: 'pies', num: w * d + a, den: d }, hint: zh ? '整數和分數分開乘，再合起來；分數滿 1 就換成整數' : 'Multiply the whole number and the fraction, then add. A fraction of 1 or more gives another whole', explain: `${w} × ${n} + ${frac(a * n, d)} = ${mixed(top, d)}` });
+        return one({ ask: EMPTY(zh), line: `{${w} ${a}/${d}} × ${n} = ${ANY}`, answers: [0, top, d], anyForm: true, visual: { kind: 'pies', num: w * d + a, den: d }, hint: zh ? '整數和分數分開乘，再合起來；分數滿 1 就換成整數' : 'Multiply the whole number and the fraction, then add them', explain: `${w} × ${n} + ${frac(a * n, d)} = ${mixed(top, d)}` });
     },
 ];
 
