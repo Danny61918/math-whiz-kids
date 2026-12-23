@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { SessionSummary, UserProfile } from '../store/useGameStore';
-import { PACK_PRICE } from '../utils/packs';
+import { BLOCK_PRICE } from '../data/blocks';
 import { audioService } from '../services/audioService';
 import { t, tp } from '../utils/i18n';
 import { Confetti } from './Confetti';
@@ -16,12 +16,13 @@ interface Props {
     onNext: () => void;
     onMap: () => void;
     onOpenPack: () => void;
+    onBlocks: () => void;
 }
 
 const STAR_DELAY_MS = 600;
 
 export const ResultScreen: React.FC<Props> = ({
-    user, summary, correctCount, totalQuestions, coins, perfect, hasNext, onNext, onMap, onOpenPack,
+    user, summary, correctCount, totalQuestions, coins, perfect, hasNext, onNext, onMap, onOpenPack, onBlocks,
 }) => {
     const lang = user.language;
     const stars = summary?.stars ?? 1;
@@ -53,7 +54,8 @@ export const ResultScreen: React.FC<Props> = ({
         return () => window.clearInterval(id);
     }, [coins]);
 
-    const canOpenPack = user.tickets > 0 || user.coins >= PACK_PRICE[user.mode];
+    // Packs are offered here only when a ticket pays for them, so block money is never spent by accident.
+    const canGetBlock = user.coins >= BLOCK_PRICE[user.mode];
     const big = user.mode === 'kinder' ? 'min-h-[72px] text-2xl' : 'min-h-[60px] text-xl';
 
     return (
@@ -106,10 +108,18 @@ export const ResultScreen: React.FC<Props> = ({
                 </div>
 
                 <div className="flex flex-col gap-3">
-                    {canOpenPack && (
+                    {canGetBlock && (
+                        <button
+                            onClick={onBlocks}
+                            className={`${big} w-full bg-pink-700 hover:bg-pink-600 text-white font-black rounded-2xl border-b-8 border-pink-900 transition active:translate-y-1 active:border-b-4 animate-node-pulse`}
+                        >
+                            🧱 {t('getABlock', lang)}
+                        </button>
+                    )}
+                    {user.tickets > 0 && (
                         <button
                             onClick={onOpenPack}
-                            className={`${big} w-full bg-purple-600 hover:bg-purple-500 text-white font-black rounded-2xl border-b-8 border-purple-800 transition active:translate-y-1 active:border-b-4 animate-node-pulse`}
+                            className={`${big} w-full bg-purple-600 hover:bg-purple-500 text-white font-black rounded-2xl border-b-8 border-purple-800 transition active:translate-y-1 active:border-b-4`}
                         >
                             {t('openPack', lang)}
                         </button>

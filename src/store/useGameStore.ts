@@ -3,7 +3,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { storageService } from '../services/storageService';
 import type { Language } from '../utils/i18n';
 import type { UserMode } from '../data/skills';
-import { migrateV1ToV2, migrateV2ToV3, migrateV3ToV4 } from './migration';
+import { migrateV1ToV2, migrateV2ToV3, migrateV3ToV4, migrateV4ToV5 } from './migration';
 import { parseFactKey, type FactKey } from '../data/facts';
 import { parseTableKey, tableFastMs } from '../data/tableFacts';
 import { seedDiagnosticFact, updateFact, type FactStats } from '../utils/factProgress';
@@ -14,6 +14,8 @@ import { DUPLICATE_REFUND, PACK_PRICE, drawCard } from '../utils/packs';
 import { calcStars, type Stars } from '../utils/stars';
 import { dayKey, isMilestone, updateStreak, type StreakState } from '../utils/streak';
 import type { Rng } from '../utils/mathEngine';
+import { BLOCK_PRICE, STARTER_BLOCKS, getBlockPiece } from '../data/blocks';
+import { cleanWorld, type PlacedBlock } from '../utils/blockWorld';
 
 export type { Language, UserMode, StreakState, FactStats };
 
@@ -44,6 +46,8 @@ export interface UserProfile {
     chartClaims: string[]; // claimed number-chart milestones, e.g. 'add25'
     blitzBest: number;
     blitzBestDay: string | null; // day the last blitz record was set
+    blocks: Record<string, number>; // building pieces owned, placed ones included
+    world: PlacedBlock[]; // pieces standing on the player's island
 }
 
 export interface SessionResult {
@@ -105,6 +109,10 @@ interface GameState {
     recordBlitz: (score: number, now?: Date) => BlitzRecordResult | null;
     completeSession: (result: SessionResult) => SessionSummary | null;
     openPack: (rng?: Rng) => PackResult | false;
+    /** Spends BLOCK_PRICE coins on one piece. False (and no change) when the player cannot afford it. */
+    buyBlock: (pieceId: string) => boolean;
+    /** Replaces the island. Blocks that overlap, leave the island or are not owned are dropped. */
+    setWorld: (world: PlacedBlock[]) => void;
 }
 
 type PersistedState = Pick<GameState, 'users' | 'currentUserId'>;
@@ -122,9 +130,11 @@ const EMPTY_PROGRESS = {
     chartClaims: [],
     blitzBest: 0,
     blitzBestDay: null,
+    blocks: STARTER_BLOCKS,
+    world: [],
 } satisfies Pick<
     UserProfile,
-    'skills' | 'stars' | 'cards' | 'tickets' | 'pity' | 'streak' | 'dailyBonusDay' | 'totalSessions' | 'facts' | 'chartClaims' | 'blitzBest' | 'blitzBestDay'
+    'skills' | 'stars' | 'cards' | 'tickets' | 'pity' | 'streak' | 'dailyBonusDay' | 'totalSessions' | 'facts' | 'chartClaims' | 'blitzBest' | 'blitzBestDay' | 'blocks' | 'world'
 >;
 
 const RECENT_LIMIT = 10;
@@ -309,16 +319,33 @@ export const useGameStore = create<GameState>()(
                 });
                 return result;
             },
+
+            buyBlock: (pieceId) => {
+                if (!getBlockPiece(pieceId)) return false;
+                let bought = false;
+                updateCurrentUser(set, (user) => {
+                    const price = BLOCK_PRICE[user.mode];
+                    if (user.coins < price) return user;
+                    bought = true;
+                    return { ...user, coins: user.coins - price, blocks: { ...user.blocks, [pieceId]: (user.blocks[pieceId] ?? 0) + 1 } };
+                });
+                return bought;
+            },
+
+            setWorld: (world) => {
+                updateCurrentUser(set, (user) => ({ ...user, world: cleanWorld(world, user.blocks) }));
+            },
         }),
         {
             name: 'math-whiz-kids-storage',
-            version: 4,
+            version: 5,
             storage: createJSONStorage(() => storageAdapter),
             migrate: (persisted, version) => {
                 let state: unknown = persisted;
                 if (version < 2) state = migrateV1ToV2(state);
                 if (version < 3) state = migrateV2ToV3(state);
                 if (version < 4) state = migrateV3ToV4(state);
+                if (version < 5) state = migrateV4ToV5(state);
                 return state as PersistedState;
             },
         },

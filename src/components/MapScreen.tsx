@@ -50,9 +50,10 @@ interface Props {
     onChart: () => void;
     onBlitz: () => void;
     onDiagnostic: () => void;
+    onWorld: () => void;
 }
 
-export const MapScreen: React.FC<Props> = ({ onSelect, onBack, onAlbum, onOpenPack, onChart, onBlitz, onDiagnostic }) => {
+export const MapScreen: React.FC<Props> = ({ onSelect, onBack, onAlbum, onOpenPack, onChart, onBlitz, onDiagnostic, onWorld }) => {
     const user = useCurrentUser();
     const [shakingId, setShakingId] = useState<string | null>(null);
     const [hint, setHint] = useState(false);
@@ -186,6 +187,14 @@ export const MapScreen: React.FC<Props> = ({ onSelect, onBack, onAlbum, onOpenPa
                         </button>
                     </div>
                 </div>
+
+                <button
+                    onClick={onWorld}
+                    className={`flex ${bigBtn} items-center justify-center gap-3 rounded-[20px] border-b-[6px] border-pink-900 bg-pink-700 px-4 py-2 text-xl font-black leading-tight text-white transition active:translate-y-1 active:border-b-0`}
+                >
+                    <span aria-hidden="true" className="text-4xl leading-none">🏝️</span>
+                    <span>{t('worldButton', lang)}</span>
+                </button>
 
                 <h1 className="sr-only">{t('chooseSkill', lang)}</h1>
 

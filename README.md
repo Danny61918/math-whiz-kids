@@ -31,3 +31,6 @@ Pushes to `main` run `.github/workflows/deploy.yml`: install, test, build, then 
 
 ## Fluency engine (kinder)
 Kindergarten mode tracks every one-digit addition/subtraction fact, adapts question selection to weak facts, fades the ten-frame aid as facts become fluent, and shows progress on a Number Chart. See `docs/v2-phase3-fluency-spec.md`.
+
+## Building blocks and the 3D island
+Coins buy building pieces (`src/data/blocks.ts`; every piece costs `BLOCK_PRICE`, about one practice session), which are placed on each player's own 3D island. Grid rules live in `src/utils/blockWorld.ts` (pure, tested), models and the three.js scene in `src/world3d/`. three.js is loaded only when the island opens. Plan for the next phases: `docs/roadmap.md`.

@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant short (@media (max-height: 500px));
+
 @keyframes star-pop {
     0% { transform: scale(0) rotate(-40deg); opacity: 0; }
     70% { transform: scale(1.35) rotate(10deg); opacity: 1; }

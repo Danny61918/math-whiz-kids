@@ -5,6 +5,7 @@ export interface AudioService {
     playWin(): void;
     playStar(index: number): void;
     playReveal(rarity: number, gentle: boolean): void;
+    playBlock(): void;
 }
 
 class WebAudioService implements AudioService {
@@ -57,6 +58,12 @@ class WebAudioService implements AudioService {
         } else if (rarity >= 3) {
             setTimeout(() => this.playTone(880, 'sine', 0.4), 300);
         }
+    }
+
+    /** Soft wooden knock when a block is put down. */
+    playBlock() {
+        this.playTone(294, 'triangle', 0.09);
+        setTimeout(() => this.playTone(440, 'sine', 0.07), 45);
     }
 
     playWin() {

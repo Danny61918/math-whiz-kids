@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { SetupScreen } from './components/SetupScreen';
 import { MapScreen } from './components/MapScreen';
 import { GamePlayScreen } from './components/GamePlayScreen';
@@ -8,19 +8,29 @@ import { NumberChartScreen } from './components/NumberChartScreen';
 import { DiagnosticScreen } from './components/DiagnosticScreen';
 import { PackOpenModal } from './components/PackOpenModal';
 import { useCurrentUser, useLanguage } from './store/useGameStore';
+import { t } from './utils/i18n';
 
-type Screen = 'setup' | 'map' | 'game' | 'album' | 'chart' | 'blitz' | 'diagnostic';
+// three.js is only downloaded when a child opens the island.
+const BlockWorldScreen = lazy(() => import('./components/BlockWorldScreen'));
+
+type Screen = 'setup' | 'map' | 'game' | 'album' | 'chart' | 'blitz' | 'diagnostic' | 'world';
 
 function App() {
   const [screen, setScreen] = useState<Screen>('setup');
   const [skillId, setSkillId] = useState<string | null>(null);
   const [packOpen, setPackOpen] = useState(false);
+  const [shopFirst, setShopFirst] = useState(false);
   const user = useCurrentUser();
   const language = useLanguage();
 
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
+
+  const openWorld = (shop: boolean) => {
+    setShopFirst(shop);
+    setScreen('world');
+  };
 
   // Without a current user only the setup screen makes sense.
   const current: Screen = !user ? 'setup' : screen === 'game' && !skillId ? 'map' : screen;
@@ -35,6 +45,7 @@ function App() {
           onChart={() => setScreen('chart')}
           onBlitz={() => setScreen('blitz')}
           onDiagnostic={() => setScreen('diagnostic')}
+          onWorld={() => openWorld(false)}
           onOpenPack={() => setPackOpen(true)}
           onSelect={(id) => {
             setSkillId(id);
@@ -48,6 +59,7 @@ function App() {
           skillId={skillId}
           onBack={() => setScreen('map')}
           onNext={setSkillId}
+          onBlocks={() => openWorld(true)}
           onOpenPack={() => setPackOpen(true)}
         />
       )}
@@ -63,6 +75,11 @@ function App() {
       )}
       {current === 'blitz' && <BlitzScreen onBack={() => setScreen('map')} />}
       {current === 'album' && <AlbumScreen onBack={() => setScreen('map')} />}
+      {current === 'world' && (
+        <Suspense fallback={<div className="flex h-dvh items-center justify-center bg-sky-300 text-2xl font-black text-sky-950">🏝️ {t('worldLoading', language)}</div>}>
+          <BlockWorldScreen key={user?.id} startInShop={shopFirst} onBack={() => setScreen('map')} />
+        </Suspense>
+      )}
       {packOpen && user && <PackOpenModal onClose={() => setPackOpen(false)} />}
     </div>
   );

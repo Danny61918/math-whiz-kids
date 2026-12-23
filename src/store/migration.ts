@@ -4,9 +4,12 @@ import { dayKey, isValidDayKey } from '../utils/streak';
 import { parseFactKey } from '../data/facts';
 import { parseTableKey } from '../data/tableFacts';
 import type { FactStats } from '../utils/factProgress';
+import { STARTER_BLOCKS } from '../data/blocks';
 
 type V4Keys = 'facts' | 'chartClaims' | 'blitzBest' | 'blitzBestDay';
-type UserProfileV3 = Omit<UserProfile, V4Keys>;
+type V5Keys = 'blocks' | 'world';
+type UserProfileV4 = Omit<UserProfile, V5Keys>;
+type UserProfileV3 = Omit<UserProfileV4, V4Keys>;
 type V3Keys = 'stars' | 'cards' | 'tickets' | 'pity' | 'streak' | 'dailyBonusDay' | 'totalSessions';
 type UserProfileV2 = Omit<UserProfileV3, V3Keys>;
 
@@ -21,6 +24,11 @@ interface MigratedStateV3 {
 }
 
 interface MigratedStateV4 {
+    users: Record<string, UserProfileV4>;
+    currentUserId: string | null;
+}
+
+interface MigratedStateV5 {
     users: Record<string, UserProfile>;
     currentUserId: string | null;
 }
@@ -197,7 +205,7 @@ function renameStars(stars: Record<string, Stars>): Record<string, Stars> {
 export function migrateV3ToV4(persisted: unknown, today: string = dayKey(new Date())): MigratedStateV4 {
     const base = migrateV2ToV3(persisted, today);
     const old = isRecord(persisted) ? persisted : {};
-    const users: Record<string, UserProfile> = {};
+    const users: Record<string, UserProfileV4> = {};
 
     for (const [key, v3] of Object.entries(base.users)) {
         const rawUsers = isRecord(old.users) ? old.users : {};
@@ -215,5 +223,13 @@ export function migrateV3ToV4(persisted: unknown, today: string = dayKey(new Dat
             blitzBestDay: dayOrNull(raw.blitzBestDay, today),
         };
     }
+    return { users, currentUserId: base.currentUserId };
+}
+
+/** Pure migration of a v4 save to v5: everybody gets the starter blocks and an empty island. Never throws. */
+export function migrateV4ToV5(persisted: unknown, today: string = dayKey(new Date())): MigratedStateV5 {
+    const base = migrateV3ToV4(persisted, today);
+    const users: Record<string, UserProfile> = {};
+    for (const [id, user] of Object.entries(base.users)) users[id] = { ...user, blocks: { ...STARTER_BLOCKS }, world: [] };
     return { users, currentUserId: base.currentUserId };
 }

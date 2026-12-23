@@ -48,13 +48,13 @@ describe('table mastery, rewards and aid', () => {
         expect(getSkillMastery('g_x6', factsFor('g_x6', 3, 2))).toBe('new');
     });
 
-    it('pays the kinder fluency coins for table skills and the speed tiers for main skills', () => {
+    it('pays the kinder fluency coins for table skills and flat coins for main skills', () => {
         const mix = getSkill('g_xmix');
         const main = getSkill('g_mul_21');
         if (!mix || !main) throw new Error('missing skill');
-        expect(questionCoins(mix, 9000)).toBe(15);
-        expect(questionCoins(mix, 100, true)).toBe(8);
-        expect(questionCoins(main, 4000)).toBe(39);
+        expect(questionCoins(mix)).toBe(15);
+        expect(questionCoins(mix, true)).toBe(8);
+        expect(questionCoins(main)).toBe(13);
     });
 
     it('fades the aid by box; the daily review has none', () => {

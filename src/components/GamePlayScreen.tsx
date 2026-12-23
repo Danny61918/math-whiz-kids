@@ -38,6 +38,7 @@ interface Props {
     onBack: () => void;
     onNext: (skillId: string) => void;
     onOpenPack: () => void;
+    onBlocks: () => void;
 }
 
 const COMBO_PRAISE: Record<number, TranslationKey> = {
@@ -47,7 +48,7 @@ const COMBO_PRAISE: Record<number, TranslationKey> = {
     5: 'comboPraise5',
 };
 
-export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpenPack }) => {
+export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpenPack, onBlocks }) => {
     const user = useCurrentUser();
     const addCoins = useGameStore((s) => s.addCoins);
     const recordAnswer = useGameStore((s) => s.recordAnswer);
@@ -159,7 +160,7 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
             earned: earnedCoins,
             correct: correctCount,
             total: totalQuestions,
-            questionCoins: skill ? questionCoins(skill, timeMs, helped) : 0,
+            questionCoins: skill ? questionCoins(skill, helped) : 0,
             extra: extraCoins,
             bonusCoins,
         });
@@ -240,6 +241,7 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
                 onNext={() => next && onNext(next.id)}
                 onMap={onBack}
                 onOpenPack={onOpenPack}
+                onBlocks={onBlocks}
             />
         );
     }
