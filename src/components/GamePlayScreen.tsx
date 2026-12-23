@@ -7,7 +7,9 @@ import { t, tp, type TranslationKey } from '../utils/i18n';
 import { buildFactSession, buildKinderSession, checkAnswer, generateSession, type Question } from '../utils/mathEngine';
 import { fullEquation } from '../utils/equation';
 import { isTableTrackSkill } from '../utils/tracks';
-import { questionCoins } from '../utils/rewards';
+import { STEADY_BONUS, questionCoins, steadyBonus } from '../utils/rewards';
+import { ESTIMATE_EVERY, buildEstimate, findDoubt, roughly, type Doubt, type Estimate } from '../utils/estimate';
+import { classifyMistake, commonMistake, type MistakeKind, type MistakeOutcome } from '../utils/mistakes';
 import { QUESTION_COUNT, aidModeFor, insertRetry, realQuestionNumber, resolveSubmit, type AidMode } from '../utils/session';
 import { dayKey } from '../utils/streak';
 import { ResultScreen } from './ResultScreen';
@@ -22,7 +24,18 @@ interface QueueItem {
     question: Question;
     isRetry: boolean;
     aid: AidMode; // ten-frame visibility, decided from the fact's box when the question was built
+    estimate?: Estimate; // big numbers: "about how much?" before typing
 }
+
+/** The first wrong answer to a big-number question; the child gets one chance to find the mistake. */
+interface FirstTry {
+    answer: string;
+    remainder: string;
+    mistakeId: number | null;
+    kind: MistakeKind;
+}
+
+const CHECK_LIST: Record<Question['operator'], TranslationKey> = { '+': 'check_add', '-': 'check_sub', '×': 'check_mul', '÷': 'check_div' };
 
 type Feedback = 'none' | 'correct' | 'incorrect';
 type Box = 'q' | 'r';
@@ -53,6 +66,8 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
     const addCoins = useGameStore((s) => s.addCoins);
     const recordAnswer = useGameStore((s) => s.recordAnswer);
     const recordFact = useGameStore((s) => s.recordFact);
+    const recordMistake = useGameStore((s) => s.recordMistake);
+    const settleMistake = useGameStore((s) => s.settleMistake);
     const completeSession = useGameStore((s) => s.completeSession);
 
     const mode = user?.mode ?? 'grade4';
@@ -78,7 +93,12 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
             }));
         }
         if (!isKinder) {
-            return generateSession(skillId, totalQuestions).map((question) => ({ question, isRetry: false, aid: 'none' as const }));
+            return generateSession(skillId, totalQuestions).map((question, i) => ({
+                question,
+                isRetry: false,
+                aid: 'none' as const,
+                estimate: i % ESTIMATE_EVERY === 0 ? buildEstimate(question, Math.random) : undefined,
+            }));
         }
         const facts = user?.facts ?? {};
         return buildKinderSession(skillId, facts, dayKey(new Date()), totalQuestions, Math.random).map((question) => ({
@@ -100,6 +120,17 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
     const [extraCoins, setExtraCoins] = useState(0); // one-time fact bonuses collected this session
     const [bonusFacts, setBonusFacts] = useState<string[]>([]); // facts whose box-5 bonus is in that total
 
+    // Big numbers only: estimate first, a check before a doubtful answer counts, and one chance to fix a mistake.
+    const [estimated, setEstimated] = useState(false);
+    const [estimateMiss, setEstimateMiss] = useState<number | null>(null);
+    const [doubt, setDoubt] = useState<Doubt | null>(null);
+    const [doubted, setDoubted] = useState(false);
+    const [firstTry, setFirstTry] = useState<FirstTry | null>(null);
+    const [sessionMistakes, setSessionMistakes] = useState<{ kind: MistakeKind }[]>([]);
+    const [caught, setCaught] = useState(0);
+    const [steady, setSteady] = useState(false); // the latest answer earned the steady bonus
+    const [reminder] = useState(() => (isFact ? null : commonMistake((user?.mistakes ?? []).filter((m) => m.operator === queue[0]?.question.operator))));
+
     const startTimeRef = useRef(0);
     const firstDigitAtRef = useRef<number | null>(null); // time of the first digit = retrieval time
     const timerRef = useRef<number | undefined>(undefined);
@@ -115,11 +146,13 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
     const currentItem = queue[index];
     const current = currentItem?.question;
     const isDivision = current?.operator === '÷' && !isTable; // table divisions have a single answer box
+    const estimating = currentItem?.estimate !== undefined && !estimated;
     const maxDigits = isTable ? TABLE_MAX_DIGITS : MAX_DIGITS[mode];
 
     const appendDigit = (digit: number) => {
-        if (feedback !== 'none') return;
+        if (feedback !== 'none' || estimating) return;
         firstDigitAtRef.current ??= Date.now();
+        setDoubt(null);
         const setter = activeBox === 'q' ? setAnswer : setRemainder;
         setter((prev) => (prev + digit).slice(0, maxDigits));
     };
@@ -133,14 +166,60 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
         if (isDivision && feedback === 'none') setActiveBox((b) => (b === 'q' ? 'r' : 'q'));
     };
 
+    /** After a mistake the answer has to change before OK works again. */
+    const unchanged = firstTry !== null && answer === firstTry.answer && remainder === firstTry.remainder;
+
+    const chooseEstimate = (n: number) => {
+        if (n === currentItem?.estimate?.right) setEstimated(true);
+        else setEstimateMiss(n);
+    };
+
     const submit = () => {
-        if (!current || feedback !== 'none' || answer === '') return;
+        if (!current || feedback !== 'none' || answer === '' || estimating || unchanged) return;
         const item = queue[index];
         const timeMs = Date.now() - startTimeRef.current;
         const ok = checkAnswer(current, {
             answer: Number(answer),
             remainder: isDivision ? Number(remainder || 0) : undefined,
         });
+
+        const given = Number(answer);
+        const givenRemainder = isDivision ? Number(remainder || 0) : undefined;
+        const log = (outcome: MistakeOutcome) => {
+            const kind = classifyMistake(current, given, givenRemainder);
+            const { left, right, result, operator } = current;
+            const id = recordMistake({ skillId, operator, left, right, result, answer: current.answer, remainder: current.remainder, given, givenRemainder, ms: timeMs, kind, outcome });
+            return { id, kind };
+        };
+
+        if (!isFact && !ok && !firstTry) {
+            const found = doubted ? null : findDoubt(current, given, givenRemainder);
+            if (found) {
+                // Not counted as wrong yet: a quick look is exactly the habit we want.
+                log('nudged');
+                setDoubt(found);
+                setDoubted(true);
+                audioService.playGentleIncorrect();
+                return;
+            }
+            const { id, kind } = log('missed');
+            recordAnswer(skillId, false, timeMs);
+            setCombo(0);
+            setDoubt(null);
+            setFirstTry({ answer, remainder, mistakeId: id, kind });
+            setSessionMistakes((list) => [...list, { kind }]);
+            audioService.playGentleIncorrect();
+            return;
+        }
+        if (isFact && !ok && !item.isRetry) log('missed');
+        if (firstTry && ok) {
+            if (firstTry.mistakeId !== null) settleMistake(firstTry.mistakeId, 'fixed');
+            setCaught(caught + 1);
+        }
+        const fixCoins = firstTry && ok && skill ? questionCoins(skill, true) : 0;
+        const steadyCoins = !isKinder && ok && !item.isRetry && !firstTry ? steadyBonus(combo + 1) : 0;
+        setSteady(steadyCoins > 0);
+        setDoubt(null);
 
         // Retries do not count towards stats or coins; only the first attempt does.
         const helped = aidShown && !item.isRetry;
@@ -152,17 +231,17 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
             if (bonusCoins > 0) nextBonusFacts = [...bonusFacts, current.factKey];
         }
         const outcome = resolveSubmit({
-            isRetry: item.isRetry,
+            isRetry: item.isRetry || firstTry !== null,
             ok,
             isKinder: isFact,
             index,
             queueLength: queue.length,
-            earned: earnedCoins,
+            earned: earnedCoins + fixCoins,
             correct: correctCount,
             total: totalQuestions,
             questionCoins: skill ? questionCoins(skill, helped) : 0,
             extra: extraCoins,
-            bonusCoins,
+            bonusCoins: bonusCoins + steadyCoins,
         });
         const { nextCorrect, nextEarned, nextExtra, isLast, finalCoins } = outcome;
         if (outcome.countsForStats) recordAnswer(skillId, ok, timeMs);
@@ -195,13 +274,18 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
                     setRemainder('');
                     setActiveBox('q');
                     setAidShown(false);
+                    setEstimated(false);
+                    setEstimateMiss(null);
+                    setDoubted(false);
+                    setFirstTry(null);
+                    setSteady(false);
                     setFeedback('none');
                 } else {
                     audioService.playWin();
                     setFinished({ coins: finalCoins, perfect: nextCorrect === totalQuestions, correct: nextCorrect, summary });
                 }
             },
-            ok ? 1000 : isFact ? 2500 : 2000,
+            ok ? (firstTry || steadyCoins > 0 ? 2000 : 1000) : isFact ? 2500 : 3500,
         );
     };
 
@@ -229,6 +313,11 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
         const list = isTable ? skillsForTrack('grade4', 'table') : skillsForMode(user.mode);
         const position = list.findIndex((sk) => sk.id === skillId);
         const next = position >= 0 ? list[position + 1] : undefined;
+        const watchOut = commonMistake(sessionMistakes);
+        const notes = [
+            ...(caught > 0 ? [tp('caughtCount', lang, { n: caught })] : []),
+            ...(watchOut ? [tp('sessionMistake', lang, { kind: t(`mk_${watchOut}`, lang) })] : []),
+        ];
         return (
             <ResultScreen
                 user={user}
@@ -237,6 +326,7 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
                 totalQuestions={totalQuestions}
                 coins={finished.coins}
                 perfect={finished.perfect}
+                notes={notes}
                 hasNext={next !== undefined}
                 onNext={() => next && onNext(next.id)}
                 onMap={onBack}
@@ -254,7 +344,9 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
               ? 'from-red-200 to-red-400'
               : wrongForKinder
                 ? 'from-amber-200 to-amber-300'
-                : 'from-sky-300 via-sky-100 to-green-400';
+                : firstTry
+                  ? 'from-amber-200 to-amber-300'
+                  : 'from-sky-300 via-sky-100 to-green-400';
 
     const boxClass = (box: Box) => {
         const border =
@@ -292,6 +384,7 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
                     .replace('{total}', String(totalQuestions))}
                 {currentItem.isRetry && <span className="ml-2">{t('retryMarker', lang)}</span>}
             </TopChip>
+            {currentItem.estimate && estimated && <TopChip>{tp('estimateChip', lang, { n: fmt(currentItem.estimate.right) })}</TopChip>}
         </PracticeTopRow>
     );
 
@@ -339,15 +432,32 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
             )}
 
             <MessageSlot>
-                {feedback === 'none' && combo >= 2 && (
+                {estimating && (
+                    <div className={`${chip} text-lg font-black`} data-testid="estimate-hint">
+                        {estimateMiss !== null ? t('estimateTry', lang) : index === 0 && reminder ? t(`tip_${reminder}`, lang) : `🤔 ${t('estimateAsk', lang)}`}
+                    </div>
+                )}
+                {feedback === 'none' && doubt && (
+                    <div className={`${chip} text-lg font-black`} role="alert">
+                        🔍 {tp(`doubt_${doubt}`, lang, { n: fmt(doubt === 'remainder' ? current.right : roughly(current.answer)) })}
+                    </div>
+                )}
+                {feedback === 'none' && firstTry && (
+                    <div className={chip} role="alert">
+                        <div className="text-lg font-black">🔍 {t('secondTry', lang)}</div>
+                        <div className="text-base font-bold">{t(CHECK_LIST[current.operator], lang)}</div>
+                    </div>
+                )}
+                {feedback === 'none' && !estimating && !doubt && !firstTry && combo >= 2 && (
                     <div className={`${chip} text-lg font-black`}>
                         {tp('comboLabel', lang, { n: combo })} {t(COMBO_PRAISE[Math.min(combo, 5)], lang)}
                     </div>
                 )}
                 {feedback === 'correct' && (
                     <div className={`${chip} text-xl font-black text-green-800`}>
-                        {t('correct', lang)}
-                        {combo >= 2 && <span className="ml-2 text-lg text-orange-800">{tp('comboLabel', lang, { n: combo })}</span>}
+                        {firstTry ? t('fixedIt', lang) : steady ? tp('steadyBonusMsg', lang, { n: combo, c: STEADY_BONUS }) : t('correct', lang)}
+                        {firstTry && <div className="text-base font-bold text-amber-950">{tp('mistakeWas', lang, { kind: t(`mk_${firstTry.kind}`, lang) })}</div>}
+                        {combo >= 2 && !steady && <span className="ml-2 text-lg text-orange-800">{tp('comboLabel', lang, { n: combo })}</span>}
                     </div>
                 )}
                 {feedback === 'incorrect' && (
@@ -358,6 +468,7 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
                             <div className="text-base font-bold">
                                 {t('yourAnswer', lang)} {fmt(Number(answer))}
                                 {isDivision && remainder !== '' ? ` ... ${fmt(Number(remainder))}` : ''}
+                                {firstTry && <div>{tp('mistakeWas', lang, { kind: t(`mk_${firstTry.kind}`, lang) })}</div>}
                             </div>
                         )}
                     </div>
@@ -366,7 +477,21 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
         </>
     );
 
-    const lower = (
+    const lower = estimating ? (
+        <div role="group" aria-label={t('estimateAsk', lang)} className="flex flex-col gap-3">
+            {index === 0 && reminder && <p className="text-center text-xl font-black text-amber-950">🤔 {t('estimateAsk', lang)}</p>}
+            {currentItem.estimate?.options.map((n) => (
+                <button
+                    key={n}
+                    onClick={() => chooseEstimate(n)}
+                    disabled={estimateMiss === n}
+                    className="h-[clamp(56px,10dvh,84px)] rounded-2xl border-b-[6px] border-sky-900 bg-sky-700 text-[clamp(26px,4.6dvh,38px)] font-black text-white transition active:translate-y-1 active:border-b-0 disabled:border-slate-400 disabled:bg-slate-300 disabled:text-slate-700"
+                >
+                    {fmt(n)}
+                </button>
+            ))}
+        </div>
+    ) : (
         <>
             <Keypad
                 deleteLabel={t('deleteKey', lang)}
@@ -381,7 +506,7 @@ export const GamePlayScreen: React.FC<Props> = ({ skillId, onBack, onNext, onOpe
                     ) : undefined
                 }
             />
-            <SubmitButton onClick={submit} disabled={answer === '' || feedback !== 'none'} label={`${t('submit', lang)} ✅`} compact={isTable} />
+            <SubmitButton onClick={submit} disabled={answer === '' || feedback !== 'none' || unchanged} label={`${t('submit', lang)} ✅`} compact={isTable} />
         </>
     );
 

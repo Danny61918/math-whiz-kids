@@ -8,7 +8,8 @@ import { STARTER_BLOCKS } from '../data/blocks';
 
 type V4Keys = 'facts' | 'chartClaims' | 'blitzBest' | 'blitzBestDay';
 type V5Keys = 'blocks' | 'world';
-type UserProfileV4 = Omit<UserProfile, V5Keys>;
+type UserProfileV5 = Omit<UserProfile, 'mistakes'>;
+type UserProfileV4 = Omit<UserProfileV5, V5Keys>;
 type UserProfileV3 = Omit<UserProfileV4, V4Keys>;
 type V3Keys = 'stars' | 'cards' | 'tickets' | 'pity' | 'streak' | 'dailyBonusDay' | 'totalSessions';
 type UserProfileV2 = Omit<UserProfileV3, V3Keys>;
@@ -29,7 +30,7 @@ interface MigratedStateV4 {
 }
 
 interface MigratedStateV5 {
-    users: Record<string, UserProfile>;
+    users: Record<string, UserProfileV5>;
     currentUserId: string | null;
 }
 
@@ -229,7 +230,14 @@ export function migrateV3ToV4(persisted: unknown, today: string = dayKey(new Dat
 /** Pure migration of a v4 save to v5: everybody gets the starter blocks and an empty island. Never throws. */
 export function migrateV4ToV5(persisted: unknown, today: string = dayKey(new Date())): MigratedStateV5 {
     const base = migrateV3ToV4(persisted, today);
-    const users: Record<string, UserProfile> = {};
+    const users: Record<string, UserProfileV5> = {};
     for (const [id, user] of Object.entries(base.users)) users[id] = { ...user, blocks: { ...STARTER_BLOCKS }, world: [] };
     return { users, currentUserId: base.currentUserId };
+}
+
+/** v5 -> v6: adds the empty mistake log. Everything else is kept as is. */
+export function migrateV5ToV6(persisted: unknown): unknown {
+    if (!isRecord(persisted) || !isRecord(persisted.users)) return { users: {}, currentUserId: null };
+    const users = Object.fromEntries(Object.entries(persisted.users).map(([id, user]) => [id, isRecord(user) ? { ...user, mistakes: [] } : user]));
+    return { ...persisted, users };
 }

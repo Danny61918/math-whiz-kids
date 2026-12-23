@@ -5,6 +5,7 @@ import { GamePlayScreen } from './components/GamePlayScreen';
 import { AlbumScreen } from './components/AlbumScreen';
 import { BlitzScreen } from './components/BlitzScreen';
 import { NumberChartScreen } from './components/NumberChartScreen';
+import { SpotScreen } from './components/SpotScreen';
 import { DiagnosticScreen } from './components/DiagnosticScreen';
 import { PackOpenModal } from './components/PackOpenModal';
 import { useCurrentUser, useLanguage } from './store/useGameStore';
@@ -13,7 +14,7 @@ import { t } from './utils/i18n';
 // three.js is only downloaded when a child opens the island.
 const BlockWorldScreen = lazy(() => import('./components/BlockWorldScreen'));
 
-type Screen = 'setup' | 'map' | 'game' | 'album' | 'chart' | 'blitz' | 'diagnostic' | 'world';
+type Screen = 'setup' | 'map' | 'game' | 'album' | 'chart' | 'blitz' | 'diagnostic' | 'world' | 'spot';
 
 function App() {
   const [screen, setScreen] = useState<Screen>('setup');
@@ -46,6 +47,7 @@ function App() {
           onBlitz={() => setScreen('blitz')}
           onDiagnostic={() => setScreen('diagnostic')}
           onWorld={() => openWorld(false)}
+          onSpot={() => setScreen('spot')}
           onOpenPack={() => setPackOpen(true)}
           onSelect={(id) => {
             setSkillId(id);
@@ -73,6 +75,7 @@ function App() {
           }}
         />
       )}
+      {current === 'spot' && <SpotScreen onBack={() => setScreen('map')} onOpenPack={() => setPackOpen(true)} onBlocks={() => openWorld(true)} />}
       {current === 'blitz' && <BlitzScreen onBack={() => setScreen('map')} />}
       {current === 'album' && <AlbumScreen onBack={() => setScreen('map')} />}
       {current === 'world' && (

@@ -3,7 +3,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { storageService } from '../services/storageService';
 import type { Language } from '../utils/i18n';
 import type { UserMode } from '../data/skills';
-import { migrateV1ToV2, migrateV2ToV3, migrateV3ToV4, migrateV4ToV5 } from './migration';
+import { migrateV1ToV2, migrateV2ToV3, migrateV3ToV4, migrateV4ToV5, migrateV5ToV6 } from './migration';
 import { parseFactKey, type FactKey } from '../data/facts';
 import { parseTableKey, tableFastMs } from '../data/tableFacts';
 import { seedDiagnosticFact, updateFact, type FactStats } from '../utils/factProgress';
@@ -15,6 +15,7 @@ import { calcStars, type Stars } from '../utils/stars';
 import { dayKey, isMilestone, updateStreak, type StreakState } from '../utils/streak';
 import type { Rng } from '../utils/mathEngine';
 import { BLOCK_PRICE, STARTER_BLOCKS, getBlockPiece } from '../data/blocks';
+import { MISTAKE_LIMIT, type Mistake, type MistakeOutcome } from '../utils/mistakes';
 import { cleanWorld, type PlacedBlock } from '../utils/blockWorld';
 
 export type { Language, UserMode, StreakState, FactStats };
@@ -48,6 +49,7 @@ export interface UserProfile {
     blitzBestDay: string | null; // day the last blitz record was set
     blocks: Record<string, number>; // building pieces owned, placed ones included
     world: PlacedBlock[]; // pieces standing on the player's island
+    mistakes: Mistake[]; // latest wrong answers, newest last
 }
 
 export interface SessionResult {
@@ -107,6 +109,9 @@ interface GameState {
     recordDiagnosticFact: (factKey: FactKey, correct: boolean, retrievalMs: number, now?: Date) => boolean;
     claimChartMilestones: () => number;
     recordBlitz: (score: number, now?: Date) => BlitzRecordResult | null;
+    /** Logs a wrong answer and returns its id. */
+    recordMistake: (mistake: Omit<Mistake, 'id' | 'day'>, now?: Date) => number | null;
+    settleMistake: (id: number, outcome: MistakeOutcome) => void;
     completeSession: (result: SessionResult) => SessionSummary | null;
     openPack: (rng?: Rng) => PackResult | false;
     /** Spends BLOCK_PRICE coins on one piece. False (and no change) when the player cannot afford it. */
@@ -132,9 +137,10 @@ const EMPTY_PROGRESS = {
     blitzBestDay: null,
     blocks: STARTER_BLOCKS,
     world: [],
+    mistakes: [],
 } satisfies Pick<
     UserProfile,
-    'skills' | 'stars' | 'cards' | 'tickets' | 'pity' | 'streak' | 'dailyBonusDay' | 'totalSessions' | 'facts' | 'chartClaims' | 'blitzBest' | 'blitzBestDay' | 'blocks' | 'world'
+    'skills' | 'stars' | 'cards' | 'tickets' | 'pity' | 'streak' | 'dailyBonusDay' | 'totalSessions' | 'facts' | 'chartClaims' | 'blitzBest' | 'blitzBestDay' | 'blocks' | 'world' | 'mistakes'
 >;
 
 const RECENT_LIMIT = 10;
@@ -259,6 +265,19 @@ export const useGameStore = create<GameState>()(
                 return outcome;
             },
 
+            recordMistake: (mistake, now = new Date()) => {
+                let id: number | null = null;
+                updateCurrentUser(set, (user) => {
+                    id = (user.mistakes.at(-1)?.id ?? 0) + 1;
+                    return { ...user, mistakes: [...user.mistakes, { ...mistake, id, day: dayKey(now) }].slice(-MISTAKE_LIMIT) };
+                });
+                return id;
+            },
+
+            settleMistake: (id, outcome) => {
+                updateCurrentUser(set, (user) => ({ ...user, mistakes: user.mistakes.map((m) => (m.id === id ? { ...m, outcome } : m)) }));
+            },
+
             completeSession: (result) => {
                 let summary: SessionSummary | null = null;
                 updateCurrentUser(set, (user) => {
@@ -338,7 +357,7 @@ export const useGameStore = create<GameState>()(
         }),
         {
             name: 'math-whiz-kids-storage',
-            version: 5,
+            version: 6,
             storage: createJSONStorage(() => storageAdapter),
             migrate: (persisted, version) => {
                 let state: unknown = persisted;
@@ -346,6 +365,7 @@ export const useGameStore = create<GameState>()(
                 if (version < 3) state = migrateV2ToV3(state);
                 if (version < 4) state = migrateV3ToV4(state);
                 if (version < 5) state = migrateV4ToV5(state);
+                if (version < 6) state = migrateV5ToV6(state);
                 return state as PersistedState;
             },
         },

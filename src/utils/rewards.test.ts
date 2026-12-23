@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCK_PRICE } from '../data/blocks';
-import { skills, specialSkills, specialTableSkills, tableSkills, type Skill } from '../data/skills';
-import { FACT_MASTERY_BONUS, questionCoins, sessionBonus } from './rewards';
+import { SPOT_SKILL, skills, specialSkills, specialTableSkills, tableSkills, type Skill } from '../data/skills';
+import { FACT_MASTERY_BONUS, questionCoins, sessionBonus, steadyBonus } from './rewards';
 import { QUESTION_COUNT } from './session';
 
 const skill = (multiplier: number): Skill => ({ id: 'x', mode: 'grade4', nameKey: 'skill_g_add_4', order: 1, multiplier });
@@ -26,7 +26,7 @@ describe('questionCoins', () => {
 });
 
 describe('one practice buys about one block', () => {
-    const everySkill = [...skills, ...specialSkills, ...tableSkills, ...specialTableSkills];
+    const everySkill = [SPOT_SKILL, ...skills, ...specialSkills, ...tableSkills, ...specialTableSkills];
     it('an ordinary session (kinder 6/8, grade4 8/10) affords one piece in every skill', () => {
         for (const s of everySkill) {
             const right = s.mode === 'kinder' ? 6 : 8;
@@ -36,7 +36,8 @@ describe('one practice buys about one block', () => {
     it('a perfect session never affords more than two pieces', () => {
         for (const s of everySkill) {
             const n = QUESTION_COUNT[s.mode];
-            expect(Math.floor(sessionBonus(questionCoins(s) * n, n, n) / BLOCK_PRICE[s.mode]), s.id).toBeLessThanOrEqual(2);
+            const steady = s.mode === 'grade4' ? Array.from({ length: n }, (_, i) => steadyBonus(i + 1)).reduce((x, y) => x + y) : 0;
+            expect(Math.floor((sessionBonus(questionCoins(s) * n, n, n) + steady) / BLOCK_PRICE[s.mode]), s.id).toBeLessThanOrEqual(2);
         }
     });
 });

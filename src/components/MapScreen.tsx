@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { REVIEW_SKILL_ID, TABLE_REVIEW_SKILL, skillsForMode, skillsForTrack, specialSkills, type Skill } from '../data/skills';
+import { REVIEW_SKILL_ID, SPOT_SKILL, TABLE_REVIEW_SKILL, skillsForMode, skillsForTrack, specialSkills, type Skill } from '../data/skills';
 import { useCurrentUser } from '../store/useGameStore';
 import { getMastery, getSkillMastery, recommendedSkillId, type Mastery } from '../utils/mastery';
 import { nameParts } from '../utils/skillName';
@@ -29,6 +29,7 @@ const SKILL_ICONS: Record<string, string> = {
     k_plus89: '🚀',
     k_mixed: '🏆',
     k_review: '🔁',
+    g_spot: '🔍',
 };
 
 function skillIcon(skillId: string): string {
@@ -51,9 +52,10 @@ interface Props {
     onBlitz: () => void;
     onDiagnostic: () => void;
     onWorld: () => void;
+    onSpot: () => void;
 }
 
-export const MapScreen: React.FC<Props> = ({ onSelect, onBack, onAlbum, onOpenPack, onChart, onBlitz, onDiagnostic, onWorld }) => {
+export const MapScreen: React.FC<Props> = ({ onSelect, onBack, onAlbum, onOpenPack, onChart, onBlitz, onDiagnostic, onWorld, onSpot }) => {
     const user = useCurrentUser();
     const [shakingId, setShakingId] = useState<string | null>(null);
     const [hint, setHint] = useState(false);
@@ -111,7 +113,7 @@ export const MapScreen: React.FC<Props> = ({ onSelect, onBack, onAlbum, onOpenPa
                 mastery={mastery}
                 shaking={shakingId === skill.id}
                 hint={!isKinder && showTablesHint(skill.id, user.stars) ? t('tablesHint', lang) : undefined}
-                onClick={() => (unlocked ? onSelect(skill.id) : tapLocked(skill.id))}
+                onClick={() => (!unlocked ? tapLocked(skill.id) : skill.id === SPOT_SKILL.id ? onSpot() : onSelect(skill.id))}
             />
         );
     };
@@ -246,6 +248,7 @@ export const MapScreen: React.FC<Props> = ({ onSelect, onBack, onAlbum, onOpenPa
                                 {t('bigNumbersTitle', lang)}
                             </h2>
                             <div className="grid gap-2.5 sm:grid-cols-2">
+                                {renderCard(SPOT_SKILL, true)}
                                 {list.map((skill, i) => renderCard(skill, isSkillUnlocked(list, user.stars, i)))}
                             </div>
                         </section>

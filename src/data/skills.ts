@@ -47,6 +47,9 @@ export const specialSkills: Skill[] = [
     { id: REVIEW_SKILL_ID, mode: 'kinder', nameKey: 'skill_k_review', order: 0, multiplier: 1.2 },
 ];
 
+/** Grade 4 "spot the mistake": checking somebody else's written calculation (outside the unlock chain). */
+export const SPOT_SKILL: Skill = { id: 'g_spot', mode: 'grade4', nameKey: 'skill_g_spot', order: 0, multiplier: 1.0 };
+
 /** Grade 4 times-table ladder (its own sequential track). Never part of skillsForMode(). */
 export const tableSkills: Skill[] = [
     { id: 'g_x25', mode: 'grade4', nameKey: 'skill_g_x25', order: 1, multiplier: 1.0, track: 'table' },
@@ -76,5 +79,6 @@ export function skillsForMode(mode: UserMode): Skill[] {
 }
 
 export function getSkill(id: string): Skill | undefined {
+    if (id === SPOT_SKILL.id) return SPOT_SKILL;
     return skills.find((s) => s.id === id) ?? specialSkills.find((s) => s.id === id) ?? tableSkills.find((s) => s.id === id) ?? specialTableSkills.find((s) => s.id === id);
 }

@@ -12,6 +12,8 @@ interface Props {
     totalQuestions: number;
     coins: number;
     perfect: boolean;
+    /** Extra lines, e.g. mistakes the child caught. */
+    notes?: string[];
     hasNext: boolean;
     onNext: () => void;
     onMap: () => void;
@@ -22,7 +24,7 @@ interface Props {
 const STAR_DELAY_MS = 600;
 
 export const ResultScreen: React.FC<Props> = ({
-    user, summary, correctCount, totalQuestions, coins, perfect, hasNext, onNext, onMap, onOpenPack, onBlocks,
+    user, summary, correctCount, totalQuestions, coins, perfect, notes = [], hasNext, onNext, onMap, onOpenPack, onBlocks,
 }) => {
     const lang = user.language;
     const stars = summary?.stars ?? 1;
@@ -84,6 +86,9 @@ export const ResultScreen: React.FC<Props> = ({
                 {perfect && <p className="text-lg font-bold text-green-800">{t('perfectBonus', lang)}</p>}
 
                 <div className="my-3 flex flex-col gap-1 text-lg font-bold text-amber-950">
+                    {notes.map((note) => (
+                        <div key={note} className="bg-green-100 rounded-xl px-3 py-2">{note}</div>
+                    ))}
                     {summary?.streakIncreased && (
                         <div className="bg-orange-100 rounded-xl px-3 py-2">
                             {tp('streakToast', lang, { n: summary.streak.count })}

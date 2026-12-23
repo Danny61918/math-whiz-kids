@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BLOCK_PRICE, STARTER_BLOCKS } from '../data/blocks';
-import { migrateV4ToV5 } from './migration';
+import { migrateV4ToV5, migrateV5ToV6 } from './migration';
 import { useGameStore } from './useGameStore';
 
 const store = () => useGameStore.getState();
@@ -59,5 +59,24 @@ describe('migrateV4ToV5', () => {
     });
     it('never throws on garbage', () => {
         for (const bad of [null, 1, 'x', [], { users: 3 }]) expect(migrateV4ToV5(bad)).toEqual({ users: {}, currentUserId: null });
+    });
+});
+
+describe('mistake log (v6)', () => {
+    const wrong = { skillId: 'g_add_4', operator: '+' as const, left: 1, right: 2, result: null, answer: 3, given: 4, ms: 900, kind: 'slip' as const, outcome: 'missed' as const };
+    it('logs per user, settles an entry and keeps only the latest 200', () => {
+        const id = store().recordMistake(wrong)!;
+        store().settleMistake(id, 'fixed');
+        expect(me().mistakes).toMatchObject([{ id, given: 4, outcome: 'fixed' }]);
+        for (let i = 0; i < 205; i++) store().recordMistake(wrong);
+        expect(me().mistakes).toHaveLength(200);
+        expect(new Set(me().mistakes.map((m) => m.id)).size).toBe(200);
+        store().createUser('Ben', '🐼', 'grade4', 'zh-TW');
+        expect(me().mistakes).toEqual([]);
+    });
+    it('migration keeps blocks and the island', () => {
+        const user = { id: 'a', blocks: { car: 2 }, world: [{ id: 1 }] };
+        expect(migrateV5ToV6({ users: { a: user }, currentUserId: 'a' })).toEqual({ users: { a: { ...user, mistakes: [] } }, currentUserId: 'a' });
+        expect(migrateV5ToV6(null)).toEqual({ users: {}, currentUserId: null });
     });
 });

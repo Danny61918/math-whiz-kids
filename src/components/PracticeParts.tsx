@@ -40,7 +40,7 @@ export const PracticeTopRow: React.FC<TopRowProps> = ({ onBack, backLabel, backT
         <button
             onClick={onBack}
             aria-label={backLabel}
-            className="flex h-[clamp(48px,7dvh,56px)] min-w-14 items-center justify-center rounded-2xl border-2 border-amber-900/20 bg-white px-3 text-lg font-black text-amber-950"
+            className="flex h-[clamp(48px,7dvh,56px)] min-w-14 shrink-0 items-center whitespace-nowrap justify-center rounded-2xl border-2 border-amber-900/20 bg-white px-3 text-lg font-black text-amber-950"
         >
             {backText ?? <span className="text-3xl leading-none">🏠</span>}
         </button>

@@ -17,3 +17,11 @@ export function questionCoins(skill: Skill, helped = false): number {
 export function sessionBonus(total: number, correctCount: number, totalQuestions: number): number {
     return totalQuestions > 0 && correctCount === totalQuestions ? Math.round(total * 1.2) : total;
 }
+
+/** Grade 4: every fifth first-try correct answer in a row. Rewards being careful, never speed. */
+export const STEADY_RUN = 5;
+export const STEADY_BONUS = 10;
+
+export function steadyBonus(run: number): number {
+    return run > 0 && run % STEADY_RUN === 0 ? STEADY_BONUS : 0;
+}
