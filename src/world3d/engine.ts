@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { getBlockPiece } from '../data/blocks';
+import { NIGHT_SKY, islandThemes, type IslandTheme } from '../data/islands';
+import { buildWalkMap, feetHeight, findPath, standingSpot, startSpot, type WalkMap } from '../utils/walk';
 import { WORLD_SIZE, buildOccupancy, fits, landingSpot, raycastWorld, rotatedSize, type CellHit, type Occupancy, type PlacedBlock, type Rotation, type Vec3 } from '../utils/blockWorld';
-import { addLights, buildPieceGeometry, createPieceMaterial } from './models';
+import { addLights, buildFigure, buildGlowGeometry, buildPieceGeometry, createPieceMaterial } from './models';
 
 /** The piece in the player's hand. */
 export interface HeldPiece {
@@ -16,6 +18,8 @@ export interface EngineCallbacks {
     onPlace: (spot: Vec3) => void;
     onBlocked: () => void;
     onSelect: (id: number | null) => void;
+    /** Walking: false when the figure had to stop somewhere else than asked. */
+    onWalk: (arrived: boolean) => void;
 }
 
 const TAP_SLOP = 10; // px; a finger that moved further is turning the camera
@@ -23,6 +27,8 @@ const HALF = WORLD_SIZE / 2;
 const VIEW = { theta: Math.PI / 4, phi: 0.95, distance: 29 };
 const POP_MS = 260;
 const MAX_DISTANCE = 84;
+const STEP_MS = 210;
+const NIGHT_LAMPS = 5; // real lights; every other lamp only glows
 
 const sameBlock = (a: PlacedBlock, b: PlacedBlock) => a.x === b.x && a.y === b.y && a.z === b.z && a.r === b.r && a.c === b.c && a.piece === b.piece;
 
@@ -58,6 +64,26 @@ export class WorldEngine {
     private readonly target = new THREE.Vector3(0, 1, 0);
     private tap: { id: number; x: number; y: number } | null = null;
     private frame = 0;
+
+    private theme: IslandTheme = islandThemes[0];
+    private night = false;
+    private readonly sun: THREE.DirectionalLight;
+    private readonly sky: THREE.HemisphereLight | undefined;
+    private readonly lamps: THREE.PointLight[] = [];
+    private readonly glowMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
+    private readonly glowGeometries = new Map<string, THREE.BufferGeometry | null>();
+    private readonly cloudMaterial = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.92 });
+    private readonly lawnMap = new THREE.CanvasTexture(document.createElement('canvas'));
+    private readonly land: { material: THREE.MeshStandardMaterial; part: 'rim' | 'soil' | 'rock' }[] = [];
+
+    private figure: THREE.Group | null = null;
+    private walking = false;
+    private walkMap: WalkMap = buildWalkMap([]);
+    private spot: Vec3 = [Math.floor(HALF), 0, WORLD_SIZE - 2];
+    /** The way still to go: the figure left path[0] at `stepStart`. */
+    private path: Vec3[] = [];
+    private stepStart = 0;
+    private following = false;
     private zoomed = false;
     private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -73,6 +99,8 @@ export class WorldEngine {
         container.appendChild(canvas);
 
         const sun = addLights(this.scene);
+        this.sun = sun;
+        this.sky = this.scene.children.find((o) => o instanceof THREE.HemisphereLight);
         sun.position.set(-11, 24, 14);
         sun.castShadow = true;
         sun.shadow.mapSize.set(2048, 2048);
@@ -122,6 +150,7 @@ export class WorldEngine {
             if (old && sameBlock(old.block, b)) continue;
             const mesh = old?.mesh ?? new THREE.Mesh(undefined, this.material);
             mesh.geometry = this.geometry(b.piece, b.c);
+            if (!old) this.addGlow(mesh, b.piece);
             mesh.castShadow = mesh.receiveShadow = true;
             this.position(mesh, b.piece, b.r, [b.x, b.y, b.z]);
             if (!old) this.root.add(mesh);
@@ -129,6 +158,7 @@ export class WorldEngine {
             if (animate && !this.calm) this.pops.set(b.id, performance.now());
         }
         this.blocks = blocks;
+        this.placeLamps();
         this.rest = null; // just placed: do not cover it with another preview
         this.refresh();
         this.showGhost(null);
@@ -146,6 +176,110 @@ export class WorldEngine {
         this.refresh();
     }
 
+    setTheme(theme: IslandTheme): void {
+        this.theme = theme;
+        const canvas = this.lawnMap.image as HTMLCanvasElement;
+        canvas.width = canvas.height = WORLD_SIZE * 16;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+            for (let i = 0; i < WORLD_SIZE; i++) {
+                for (let j = 0; j < WORLD_SIZE; j++) {
+                    ctx.fillStyle = theme.ground[(i + j) % 2];
+                    ctx.fillRect(i * 16, j * 16, 16, 16);
+                }
+            }
+        }
+        this.lawnMap.needsUpdate = true;
+        for (const { material, part } of this.land) material.color.set(theme[part]);
+        this.invalidate();
+    }
+
+    setNight(night: boolean): void {
+        this.night = night;
+        this.sun.intensity = night ? 0.7 : 2.3;
+        this.sun.color.set(night ? '#a5b8ff' : '#fff4d6');
+        if (this.sky) this.sky.intensity = night ? 0.75 : 2.1;
+        this.sky?.color.set(night ? '#8ea2e8' : '#f0f9ff');
+        this.cloudMaterial.color.set(night ? '#56639a' : '#ffffff');
+        for (const { mesh } of this.meshes.values()) for (const glow of mesh.children) glow.visible = night;
+        if (night && this.lamps.length === 0) {
+            for (let i = 0; i < NIGHT_LAMPS; i++) {
+                const lamp = new THREE.PointLight('#ffd27a', 0, 9, 1.6);
+                this.lamps.push(lamp);
+                this.root.add(lamp);
+            }
+        }
+        this.placeLamps();
+        this.invalidate();
+    }
+
+    /** Puts the child's figure on the island. False when there is no free spot at all. */
+    startWalking(avatar: string, color: string): boolean {
+        this.walkMap = buildWalkMap(this.blocks);
+        const spot = startSpot(this.walkMap, this.spot);
+        if (!spot) return false;
+        this.figure ??= buildFigure(avatar, color);
+        this.root.add(this.figure);
+        this.figure.visible = true;
+        this.walking = true;
+        this.spot = spot;
+        this.path = [];
+        this.showDoors(true);
+        this.refresh();
+        this.putFigure(spot[0], feetHeight(this.walkMap, spot), spot[2]);
+        this.distance = this.walkDistance();
+        this.zoomed = true;
+        this.following = true;
+        this.invalidate();
+        return true;
+    }
+
+    stopWalking(): void {
+        if (!this.walking) return;
+        this.walking = this.following = false;
+        this.path = [];
+        if (this.figure) this.figure.visible = false;
+        this.showDoors(false);
+        this.refresh();
+        this.resetView();
+    }
+
+    /** The view as a picture with the sky behind it and a caption. Rendered and read in one go, before the buffer is cleared. */
+    photo(caption: string): Promise<Blob | null> {
+        const marker = this.marker.visible;
+        this.ghost.visible = this.footprint.visible = this.marker.visible = false;
+        this.renderer.render(this.scene, this.camera);
+        const gl = this.renderer.domElement;
+        const canvas = document.createElement('canvas');
+        canvas.width = gl.width;
+        canvas.height = gl.height;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+            const sky = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            (this.night ? NIGHT_SKY : this.theme.sky).forEach((color, i) => sky.addColorStop(i / 2, color));
+            ctx.fillStyle = sky;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            if (this.night || this.theme.stars) {
+                ctx.fillStyle = '#ffffff';
+                for (let i = 0; i < 90; i++) ctx.fillRect((i * 0.61803 % 1) * canvas.width, (i * 0.7548 % 1) * canvas.height * 0.8, 1 + (i % 3), 1 + (i % 3));
+            }
+            ctx.drawImage(gl, 0, 0);
+            const size = Math.max(18, Math.round(canvas.width * 0.035));
+            ctx.font = `800 ${size}px system-ui, sans-serif`;
+            const w = ctx.measureText(caption).width + size * 1.4;
+            ctx.fillStyle = 'rgba(255,255,255,0.88)';
+            ctx.beginPath();
+            ctx.roundRect(size, canvas.height - size * 3, w, size * 2, size);
+            ctx.fill();
+            ctx.fillStyle = '#451a03';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(caption, size * 1.7, canvas.height - size * 1.95);
+        }
+        this.marker.visible = marker;
+        this.invalidate();
+        return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    }
+
     zoom(factor: number): void {
         this.distance = THREE.MathUtils.clamp(this.distance * factor, 9, MAX_DISTANCE);
         this.zoomed = true;
@@ -159,6 +293,12 @@ export class WorldEngine {
 
     resetView(): void {
         this.phi = VIEW.phi;
+        if (this.walking) {
+            this.distance = this.walkDistance();
+            this.following = true;
+            this.invalidate();
+            return;
+        }
         this.zoomed = false;
         this.target.set(0, 1, 0);
         this.fit();
@@ -171,7 +311,13 @@ export class WorldEngine {
         this.observer.disconnect();
         this.ghost.geometry = new THREE.BufferGeometry();
         this.geometries.forEach((g) => g.dispose());
+        this.glowGeometries.forEach((g) => g?.dispose());
+        if (this.figure) this.root.add(this.figure);
         this.scene.traverse((o) => {
+            if (o instanceof THREE.Sprite) {
+                o.material.map?.dispose();
+                o.material.dispose();
+            }
             if (!(o instanceof THREE.Mesh || o instanceof THREE.LineSegments)) return;
             o.geometry.dispose();
             const m = o.material as THREE.Material & { map?: THREE.Texture | null };
@@ -186,7 +332,8 @@ export class WorldEngine {
 
     private refresh(): void {
         const moving = this.held?.movingId;
-        this.occupancy = buildOccupancy(this.blocks, moving);
+        // While walking the doors stand open, so taps go through them.
+        this.occupancy = buildOccupancy(this.walking ? this.blocks.filter((b) => b.piece !== 'door') : this.blocks, moving);
         for (const [id, { mesh }] of this.meshes) mesh.visible = id !== moving;
         const block = this.selected === null ? undefined : this.meshes.get(this.selected)?.block;
         const piece = block && getBlockPiece(block.piece);
@@ -200,13 +347,92 @@ export class WorldEngine {
     }
 
     private geometry(piece: string, color: number): THREE.BufferGeometry {
-        const key = `${piece}:${getBlockPiece(piece)?.tint ? color : 0}`;
+        const key = `${piece}:${piece === 'doorOpen' || getBlockPiece(piece)?.tint ? color : 0}`;
         let g = this.geometries.get(key);
         if (!g) {
             g = buildPieceGeometry(piece, color);
             this.geometries.set(key, g);
         }
         return g;
+    }
+
+    private addGlow(mesh: THREE.Mesh, piece: string): void {
+        if (!this.glowGeometries.has(piece)) this.glowGeometries.set(piece, buildGlowGeometry(piece));
+        const geometry = this.glowGeometries.get(piece);
+        if (!geometry) return;
+        const glow = new THREE.Mesh(geometry, this.glowMaterial);
+        glow.visible = this.night;
+        mesh.add(glow);
+    }
+
+    /** Hands the few real lights to street lamps first, then to windows. */
+    private placeLamps(): void {
+        const order = ['lamp', 'window', 'car', 'train'];
+        const sources = this.blocks.filter((b) => order.includes(b.piece)).sort((a, b) => order.indexOf(a.piece) - order.indexOf(b.piece));
+        this.lamps.forEach((lamp, i) => {
+            const b = sources[i];
+            const piece = b && getBlockPiece(b.piece);
+            lamp.intensity = this.night && piece ? (b.piece === 'lamp' ? 20 : 7) : 0;
+            if (!piece) return;
+            const [w, h, d] = rotatedSize(piece, b.r);
+            lamp.position.set(b.x + w / 2, b.y + (b.piece === 'lamp' ? 2.5 : h / 2), b.z + d / 2);
+        });
+    }
+
+    private showDoors(open: boolean): void {
+        for (const { mesh, block } of this.meshes.values()) if (block.piece === 'door') mesh.geometry = this.geometry(open ? 'doorOpen' : 'door', block.c);
+    }
+
+    private putFigure(x: number, y: number, z: number): void {
+        this.figure?.position.set(x + 0.5, y, z + 0.5);
+    }
+
+    /** Close enough to feel like being there, far enough on narrow screens to see where to go. */
+    private walkDistance(): number {
+        return this.camera.aspect < 0.9 ? 25 : 18;
+    }
+
+    private walkTo(hit: CellHit): void {
+        // A new tap on the way: finish the current step first, so the figure never jumps.
+        const from = this.path.length > 1 ? this.path[1] : this.spot;
+        const { path, arrived } = findPath(this.walkMap, from, standingSpot(this.walkMap, hit.cell));
+        if (this.path.length > 1) this.path = [this.path[0], ...path];
+        else {
+            this.path = path;
+            this.stepStart = performance.now();
+        }
+        this.following = true;
+        this.callbacks.onWalk(arrived);
+        this.invalidate();
+    }
+
+    /** Moves the figure along its way and the camera after it. True while something still moves. */
+    private walkFrame(now: number): boolean {
+        const figure = this.figure;
+        if (!figure) return false;
+        if (this.calm && this.path.length > 1) this.path = [this.path[this.path.length - 1]];
+        while (this.path.length > 1 && now - this.stepStart >= STEP_MS) {
+            this.path.shift();
+            this.stepStart += STEP_MS;
+        }
+        if (this.path.length > 0) this.spot = this.path[0];
+        const [a, b] = this.path;
+        if (a && b) {
+            const k = Math.max(0, (now - this.stepStart) / STEP_MS);
+            const from = feetHeight(this.walkMap, a);
+            const to = feetHeight(this.walkMap, b);
+            const hop = Math.sin(k * Math.PI) * (Math.abs(to - from) > 0.3 ? 0.55 : 0.1);
+            this.putFigure(a[0] + (b[0] - a[0]) * k, from + (to - from) * k + hop, a[2] + (b[2] - a[2]) * k);
+            figure.rotation.y = Math.atan2(b[0] - a[0], b[2] - a[2]);
+        } else {
+            this.putFigure(this.spot[0], feetHeight(this.walkMap, this.spot), this.spot[2]);
+        }
+        if (!this.following) return this.path.length > 1;
+        const goal = new THREE.Vector3(figure.position.x - HALF, figure.position.y + 1, figure.position.z - HALF);
+        this.target.lerp(goal, this.calm ? 1 : 0.12);
+        const settled = this.path.length <= 1 && this.target.distanceTo(goal) < 0.02;
+        if (settled) this.following = false;
+        return !settled;
     }
 
     private position(mesh: THREE.Object3D, pieceId: string, r: Rotation, [x, y, z]: Vec3): void {
@@ -219,26 +445,17 @@ export class WorldEngine {
 
     private buildIsland(): void {
         // Grass with a soft checkerboard, so children can see where a piece will line up.
-        const canvas = document.createElement('canvas');
-        canvas.width = canvas.height = WORLD_SIZE * 16;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-            for (let i = 0; i < WORLD_SIZE; i++) {
-                for (let j = 0; j < WORLD_SIZE; j++) {
-                    ctx.fillStyle = (i + j) % 2 ? '#86d36b' : '#93dd78';
-                    ctx.fillRect(i * 16, j * 16, 16, 16);
-                }
-            }
-        }
-        const map = new THREE.CanvasTexture(canvas);
+        const map = this.lawnMap;
         map.colorSpace = THREE.SRGBColorSpace;
         map.magFilter = THREE.NearestFilter;
         map.anisotropy = 4;
         const lawn = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map, roughness: 0.95 }));
         lawn.receiveShadow = true;
 
-        const solid = (g: THREE.BufferGeometry, color: string, flat = false) => {
-            const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.95, flatShading: flat }));
+        const solid = (g: THREE.BufferGeometry, part: 'rim' | 'soil' | 'rock', flat = false) => {
+            const material = new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: flat });
+            this.land.push({ material, part });
+            const m = new THREE.Mesh(g, material);
             m.receiveShadow = true;
             this.scene.add(m);
             return m;
@@ -250,9 +467,9 @@ export class WorldEngine {
             s.lineTo(-half + r, half).quadraticCurveTo(-half, half, -half, half - r).lineTo(-half, -half + r).quadraticCurveTo(-half, -half, -half + r, -half);
             return new THREE.ExtrudeGeometry(s, { depth: height, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 4, curveSegments: 8 }).rotateX(Math.PI / 2);
         };
-        solid(slab(HALF + 1, 0.5, 0.3), '#6fbf57').position.y = -0.32;
-        solid(slab(HALF + 0.6, 1.4, 0.2), '#b98252').position.y = -1.2;
-        const rock = solid(new THREE.CylinderGeometry(HALF * 1.05, HALF * 0.25, 6, 11, 3), '#9a6a43', true);
+        solid(slab(HALF + 1, 0.5, 0.3), 'rim').position.y = -0.32;
+        solid(slab(HALF + 0.6, 1.4, 0.2), 'soil').position.y = -1.2;
+        const rock = solid(new THREE.CylinderGeometry(HALF * 1.05, HALF * 0.25, 6, 11, 3), 'rock', true);
         rock.position.y = -5.8;
         rock.rotation.y = 0.35;
 
@@ -260,7 +477,7 @@ export class WorldEngine {
         for (const [x, y, z, s] of cloudParts) {
             const cloud = new THREE.Group();
             for (const [dx, dy, r] of [[-1.1, 0, 0.75], [0, 0.25, 1.1], [1.15, 0, 0.8], [0.5, -0.1, 0.9]]) {
-                const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14).scale(1, 0.72, 1).translate(dx, dy, 0), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.92 }));
+                const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14).scale(1, 0.72, 1).translate(dx, dy, 0), this.cloudMaterial);
                 cloud.add(puff);
             }
             cloud.position.set(x, y, z);
@@ -269,6 +486,7 @@ export class WorldEngine {
         }
         lawn.position.y = 0;
         this.scene.add(lawn);
+        this.setTheme(this.theme);
     }
 
     private resize(): void {
@@ -305,6 +523,7 @@ export class WorldEngine {
             }
             if (k >= 1) this.pops.delete(id);
         }
+        const moving = this.walking && this.walkFrame(now);
         const sin = Math.sin(this.phi);
         this.camera.position.set(
             this.target.x + this.distance * sin * Math.sin(this.theta),
@@ -313,7 +532,7 @@ export class WorldEngine {
         );
         this.camera.lookAt(this.target);
         this.renderer.render(this.scene, this.camera);
-        if (this.pops.size > 0) this.invalidate();
+        if (this.pops.size > 0 || moving) this.invalidate();
     };
 
     private pick(x: number, y: number): CellHit | null {
@@ -403,6 +622,11 @@ export class WorldEngine {
         this.tap = null;
         this.showGhost(null);
         if (!tapped) return;
+        if (this.walking) {
+            const hit = this.pick(e.clientX, e.clientY);
+            if (hit) this.walkTo(hit);
+            return;
+        }
         if (this.held) {
             const spot = this.spotAt(e.clientX, e.clientY);
             if (spot) this.callbacks.onPlace(spot);

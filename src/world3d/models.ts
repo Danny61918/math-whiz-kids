@@ -82,6 +82,12 @@ const builders: Record<string, (color: string) => Part[]> = {
         box(0.5, 0.62, 0.94, -0.32, 0.2, 0, shade(c, 0.2), 0.04), box(0.5, 0.62, 0.94, 0.32, 0.2, 0, shade(c, 0.2), 0.04),
         ball(0.09, 0.56, 0.9, 0.48, '#facc15'), ball(0.09, 0.56, 0.9, -0.48, '#facc15'),
     ],
+    /** Shown while somebody walks around: the leaves stand open and the way is free. */
+    doorOpen: (c) => [
+        box(0.22, 2 - GAP, 0.7, -0.88, 0, 0, CREAM), box(0.22, 2 - GAP, 0.7, 0.88, 0, 0, CREAM), box(2 - GAP, 0.16, 0.7, 0, 1.82, 0, CREAM),
+        box(0.12, 1.76, 0.74, -0.72, 0, 0.62, c, 0.04), box(0.12, 1.76, 0.74, 0.72, 0, 0.62, c, 0.04),
+        ball(0.08, -0.62, 0.9, 0.86, '#facc15'), ball(0.08, 0.62, 0.9, 0.86, '#facc15'),
+    ],
     arch: (c) => {
         const shape = new THREE.Shape();
         shape.moveTo(-1.95, 0.04).lineTo(-1, 0.04).lineTo(-1, 1.1).absarc(0, 1.1, 1, Math.PI, 0, true).lineTo(1, 0.04).lineTo(1.95, 0.04).lineTo(1.95, 2.84).lineTo(-1.95, 2.84);
@@ -174,6 +180,60 @@ export function buildPieceGeometry(pieceId: string, colorIndex: number): THREE.B
     const merged = mergeGeometries(parts);
     parts.forEach((p) => p.dispose());
     return merged;
+}
+
+/** The parts of a piece that shine at night, slightly larger than the real ones. Null when nothing does. */
+export function buildGlowGeometry(pieceId: string): THREE.BufferGeometry | null {
+    const light = '#ffe9a8';
+    const glows: Record<string, () => Part[]> = {
+        lamp: () => [cyl(0.32, 0.22, 0.52, 0, 2.23, 0, light, 6)],
+        window: () => [box(1.7, 1.26, 0.24, 0, 0.46, 0, light, 0.02)],
+        roof: () => [paint(new THREE.CylinderGeometry(0.31, 0.31, 2.8, 20).rotateX(Math.PI / 2).translate(0, 0.72, 0), light)],
+        car: () => [box(1.62, 0.56, 1.42, -0.15, 0.88, 0, light, 0.2), ball(0.16, 1.4, 0.68, 0.48, light), ball(0.16, 1.4, 0.68, -0.48, light)],
+        train: () => [box(0.72, 0.6, 1.64, -1.1, 1.44, 0, light, 0.04), ball(0.19, 1.82, 1.36, 0, light)],
+        rocket: () => [wheel(0.23, 0.36, 0, 1.85, 0.49, light)],
+    };
+    const parts = glows[pieceId]?.();
+    if (!parts) return null;
+    const merged = mergeGeometries(parts);
+    parts.forEach((p) => p.dispose());
+    return merged;
+}
+
+/** The child's avatar on a small body. Origin: between the feet; about 1.7 cells tall. */
+export function buildFigure(avatar: string, color: string): THREE.Group {
+    const group = new THREE.Group();
+    const parts = [
+        paint(new THREE.CapsuleGeometry(0.24, 0.26, 6, 16).translate(0, 0.52, 0), color),
+        ball(0.11, -0.12, 0.11, 0.04, DARK), ball(0.11, 0.12, 0.11, 0.04, DARK),
+        ball(0.09, -0.29, 0.56, 0, color), ball(0.09, 0.29, 0.56, 0, color),
+    ];
+    const body = new THREE.Mesh(mergeGeometries(parts), createPieceMaterial());
+    parts.forEach((p) => p.dispose());
+    body.castShadow = true;
+    group.add(body);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+        ctx.font = '100px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(avatar, 64, 70);
+    }
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    const head = (options: THREE.SpriteMaterialParameters) => {
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, ...options }));
+        sprite.scale.setScalar(1.05);
+        sprite.position.y = 1.2;
+        group.add(sprite);
+        return sprite;
+    };
+    head({ alphaTest: 0.4 });
+    head({ depthTest: false, transparent: true, opacity: 0.4 }).renderOrder = 5; // still visible behind walls
+    return group;
 }
 
 export function createPieceMaterial(): THREE.MeshStandardMaterial {

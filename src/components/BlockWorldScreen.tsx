@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BLOCK_COLORS, BLOCK_COLOR_NAMES, blockPieces, getBlockPiece, type BlockPiece } from '../data/blocks';
+import { NIGHT_SKY, getIslandTheme, islandThemes } from '../data/islands';
+import { newlyFinished } from '../data/missions';
 import { useCurrentUser, useGameStore, type UserProfile } from '../store/useGameStore';
 import { audioService } from '../services/audioService';
 import { WORLD_SIZE, availableCount, buildOccupancy, fits, rotatedSize, type PlacedBlock, type Rotation, type Vec3 } from '../utils/blockWorld';
@@ -8,7 +10,9 @@ import { useModal } from '../utils/useModal';
 import { WorldEngine, type EngineCallbacks, type HeldPiece } from '../world3d/engine';
 import { pieceThumbnails } from '../world3d/models';
 import { BlockShop } from './BlockShop';
+import { MissionDialog, PhotoDialog } from './IslandDialogs';
 import { TopBar } from './TopBar';
+import { dayKey } from '../utils/streak';
 
 interface Props {
     startInShop: boolean;
@@ -59,6 +63,8 @@ const Swatches: React.FC<{ value: number; user: UserProfile; onPick: (c: number)
 
 const Island: React.FC<{ user: UserProfile; thumbs: Map<string, string> } & Props> = ({ user, thumbs, startInShop, onBack }) => {
     const setWorld = useGameStore((s) => s.setWorld);
+    const setTheme = useGameStore((s) => s.setTheme);
+    const finishMissions = useGameStore((s) => s.finishMissions);
     const holder = useRef<HTMLDivElement>(null);
     const engine = useRef<WorldEngine | null>(null);
     const callbacks = useRef<EngineCallbacks | null>(null);
@@ -69,6 +75,11 @@ const Island: React.FC<{ user: UserProfile; thumbs: Map<string, string> } & Prop
     const [askCollect, setAskCollect] = useState(false);
     const [undoStack, setUndoStack] = useState<PlacedBlock[][]>([]);
     const [toast, setToast] = useState<string | null>(null);
+    const [walking, setWalking] = useState(false);
+    const [night, setNight] = useState(false);
+    const [missionsOpen, setMissionsOpen] = useState(false);
+    const [photo, setPhoto] = useState<Blob | null>(null);
+    const theme = getIslandTheme(user.theme, user.missions.length);
 
     const lang = user.language;
     const world = user.world;
@@ -76,16 +87,48 @@ const Island: React.FC<{ user: UserProfile; thumbs: Map<string, string> } & Prop
     const nameOf = (p: BlockPiece) => (lang === 'en' ? p.nameEn : p.nameZh);
     const tray = blockPieces.map((piece) => ({ piece, left: availableCount(user.blocks, world, piece.id) })).filter((e) => e.left > 0);
 
-    const say = (text: string) => {
+    const say = (text: string, ms = 1800) => {
         setToast(text);
         window.clearTimeout(toastTimer.current);
-        toastTimer.current = window.setTimeout(() => setToast(null), 1800);
+        toastTimer.current = window.setTimeout(() => setToast(null), ms);
+    };
+
+    const checkMissions = (blocks: PlacedBlock[]) => {
+        const done = newlyFinished(blocks, user.missions);
+        if (done.length === 0) return;
+        finishMissions(done.map((m) => m.id));
+        const before = user.missions.length;
+        const opened = islandThemes.filter((x) => x.needs > before && x.needs <= before + done.length).at(-1);
+        const last = done[done.length - 1];
+        const name = lang === 'en' ? last.titleEn : last.titleZh;
+        say(opened ? tp('themeToast', lang, { name, theme: `${opened.icon} ${lang === 'en' ? opened.nameEn : opened.nameZh}` }) : tp('missionToast', lang, { name }), 4500);
+        audioService.playWin();
     };
 
     const commit = (next: PlacedBlock[]) => {
         setUndoStack((s) => [...s, world].slice(-UNDO_LIMIT));
         setWorld(next);
         audioService.playBlock();
+        checkMissions(next);
+    };
+
+    const toggleWalking = () => {
+        if (walking) {
+            engine.current?.stopWalking();
+            setWalking(false);
+            return;
+        }
+        setHeld(null);
+        setSelectedId(null);
+        if (engine.current?.startWalking(user.avatar, user.mode === 'kinder' ? '#ec4899' : '#2563eb')) {
+            setWalking(true);
+            say(t('walkHint', lang), 4000);
+        } else say(t('walkNoRoom', lang));
+    };
+
+    const takePhoto = async () => {
+        const picture = await engine.current?.photo(tp('photoCaption', lang, { name: user.name, day: dayKey(new Date()) }));
+        if (picture) setPhoto(picture);
     };
 
     const select = (id: number | null) => setSelectedId(id);
@@ -140,7 +183,7 @@ const Island: React.FC<{ user: UserProfile; thumbs: Map<string, string> } & Prop
     };
 
     useEffect(() => {
-        callbacks.current = { onPlace: place, onBlocked: () => say(t('worldFull', lang)), onSelect: select };
+        callbacks.current = { onPlace: place, onBlocked: () => say(t('worldFull', lang)), onSelect: select, onWalk: (arrived) => !arrived && say(t('walkBlocked', lang), 2500) };
     });
 
     useEffect(() => {
@@ -149,6 +192,7 @@ const Island: React.FC<{ user: UserProfile; thumbs: Map<string, string> } & Prop
             onPlace: (spot) => callbacks.current?.onPlace(spot),
             onBlocked: () => callbacks.current?.onBlocked(),
             onSelect: (id) => callbacks.current?.onSelect(id),
+            onWalk: (arrived) => callbacks.current?.onWalk(arrived),
         });
         created.setBlocks(useGameStore.getState().users[user.id]?.world ?? [], false);
         engine.current = created;
@@ -159,6 +203,8 @@ const Island: React.FC<{ user: UserProfile; thumbs: Map<string, string> } & Prop
     }, [user.id]);
 
     useEffect(() => engine.current?.setBlocks(world), [world]);
+    useEffect(() => engine.current?.setTheme(theme), [theme]);
+    useEffect(() => engine.current?.setNight(night), [night]);
     useEffect(() => engine.current?.setHeld(held), [held]);
     useEffect(() => engine.current?.setSelected(selectedId), [selectedId]);
     useEffect(() => () => window.clearTimeout(toastTimer.current), []);
@@ -168,10 +214,11 @@ const Island: React.FC<{ user: UserProfile; thumbs: Map<string, string> } & Prop
     const hint = toast ?? (held ? t('worldHintPlace', lang) : world.length === 0 ? t('worldHintPick', lang) : null);
 
     return (
-        <div className="relative h-dvh select-none overflow-hidden bg-gradient-to-b from-sky-400 via-sky-200 to-orange-100 font-sans text-amber-950">
+        <div className="relative h-dvh select-none overflow-hidden font-sans text-amber-950" style={{ background: `linear-gradient(${(night ? NIGHT_SKY : theme.sky).join(',')})` }}>
+            {(night || theme.stars) && <div aria-hidden="true" className="island-stars absolute inset-0" />}
             <div ref={holder} data-testid="island" className="absolute inset-0" />
 
-            <div className="pointer-events-none absolute inset-x-0 top-0 p-3 [&_button]:pointer-events-auto">
+            <div className={`pointer-events-none absolute inset-x-0 top-0 p-3 [&_button]:pointer-events-auto max-[480px]:[&_h1]:text-xl ${night || theme.stars ? '[&_h1]:text-white' : ''}`}>
                 <TopBar
                     lang={lang}
                     isKinder={user.mode === 'kinder'}
@@ -192,10 +239,31 @@ const Island: React.FC<{ user: UserProfile; thumbs: Map<string, string> } & Prop
                 <button onClick={() => engine.current?.zoom(0.8)} aria-label={t('zoomIn', lang)} className={`${toolBtn} bg-white text-3xl`}>＋</button>
                 <button onClick={() => engine.current?.zoom(1.25)} aria-label={t('zoomOut', lang)} className={`${toolBtn} bg-white text-3xl`}>－</button>
                 <button onClick={() => engine.current?.resetView()} aria-label={t('resetView', lang)} className={`${toolBtn} bg-white text-3xl`}>🏝️</button>
-                {world.length > 0 && <button onClick={() => setAskCollect(true)} aria-label={t('collectAll', lang)} className={`${toolBtn} bg-white text-3xl`}>📦</button>}
+                {world.length > 0 && !walking && <button onClick={() => setAskCollect(true)} aria-label={t('collectAll', lang)} className={`${toolBtn} bg-white text-3xl`}>📦</button>}
             </div>
 
-            <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 p-2 short:flex-row short:items-center">
+            <div className="absolute left-3 top-1/2 flex -translate-y-1/2 flex-col gap-2 short:top-20 short:translate-y-0 short:flex-row">
+                <button onClick={toggleWalking} className={`${toolBtn} min-w-16 text-sm text-white ${walking ? 'bg-pink-700' : 'bg-green-700'}`}>
+                    <span aria-hidden="true" className="text-2xl leading-none">{walking ? '🧱' : '🚶'}</span>{t(walking ? 'buildMode' : 'walkMode', lang)}
+                </button>
+                <button
+                    onClick={() => {
+                        checkMissions(world);
+                        setMissionsOpen(true);
+                    }}
+                    className={`${toolBtn} min-w-16 bg-white text-sm`}
+                >
+                    <span aria-hidden="true" className="text-2xl leading-none">🏆</span>{t('missionsShort', lang)}
+                </button>
+                <button onClick={() => setNight(!night)} className={`${toolBtn} min-w-16 bg-white text-sm`}>
+                    <span aria-hidden="true" className="text-2xl leading-none">{night ? '☀️' : '🌙'}</span>{t(night ? 'nightOff' : 'nightOn', lang)}
+                </button>
+                <button onClick={() => void takePhoto()} className={`${toolBtn} min-w-16 bg-white text-sm`}>
+                    <span aria-hidden="true" className="text-2xl leading-none">📷</span>{t('photoButton', lang)}
+                </button>
+            </div>
+
+            {!walking && <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 p-2 short:flex-row short:items-center">
                 {held && heldPiece && (
                     <div className="mx-auto flex max-w-full items-center gap-2 rounded-3xl short:order-2 short:mx-0 short:max-w-[56%] bg-white/95 p-2 shadow-lg">
                         <button onClick={() => setHeld({ ...held, r: nextTurn(held.r) })} className={`${toolBtn} text-sm bg-sky-700 text-white`}><span className="text-2xl leading-none">🔄</span>{t('turnBlock', lang)}</button>
@@ -240,8 +308,10 @@ const Island: React.FC<{ user: UserProfile; thumbs: Map<string, string> } & Prop
                         })}
                     </div>
                 </div>
-            </div>
+            </div>}
 
+            {missionsOpen && <MissionDialog user={user} onTheme={setTheme} onClose={() => setMissionsOpen(false)} />}
+            {photo && <PhotoDialog user={user} photo={photo} fileName={`island-${dayKey(new Date())}.png`} onClose={() => setPhoto(null)} />}
             {shopOpen && (
                 <BlockShop
                     user={user}
@@ -250,6 +320,8 @@ const Island: React.FC<{ user: UserProfile; thumbs: Map<string, string> } & Prop
                     onPractice={onBack}
                     onBought={(piece) => {
                         setShopOpen(false);
+                        engine.current?.stopWalking();
+                        setWalking(false);
                         setSelectedId(null);
                         setHeld({ piece: piece.id, color: piece.color, r: 0 });
                     }}
