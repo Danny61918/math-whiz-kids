@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { REVIEW_SKILL_ID, SPOT_SKILL, TABLE_REVIEW_SKILL, skillsForMode, skillsForTrack, specialSkills, type Skill } from '../data/skills';
+import { REVIEW_SKILL_ID, SPOT_SKILL, TABLE_REVIEW_SKILL, skillsForMode, skillsForTrack, specialSkills, wordSkills, isWordSkill, type Skill } from '../data/skills';
 import { useCurrentUser } from '../store/useGameStore';
 import { getMastery, getSkillMastery, recommendedSkillId, type Mastery } from '../utils/mastery';
 import { nameParts } from '../utils/skillName';
@@ -17,6 +17,9 @@ const REVIEW_MIN_FACTS = 10;
 /** Locked table skills shown after the unlocked ones; the rest collapses into one "more to unlock" row. */
 const LOCKED_TABLE_PREVIEW = 2;
 
+/** A word problem has several steps, so it may take three minutes and still count as mastered. */
+const WORD_MASTERY_MS = 180_000;
+
 /** Users who dismissed the first-run times-table check card (until the page is reloaded). */
 const dismissedDiagnosticCard = new Set<string>();
 
@@ -30,6 +33,10 @@ const SKILL_ICONS: Record<string, string> = {
     k_mixed: '🏆',
     k_review: '🔁',
     g_spot: '🔍',
+    g_w1: '📖',
+    g_w2: '🧐',
+    g_w3: '🧩',
+    g_w4: '📏',
 };
 
 function skillIcon(skillId: string): string {
@@ -97,7 +104,7 @@ export const MapScreen: React.FC<Props> = ({ onSelect, onBack, onAlbum, onOpenPa
     const renderCard = (skill: Skill, unlocked: boolean) => {
         const isReview = skill.id === REVIEW_SKILL_ID || skill.id === TABLE_REVIEW_SKILL.id;
         const stars = user.stars[skill.id] ?? 0;
-        const mastery: Mastery = isKinder || isTableTrackSkill(skill.id) ? getSkillMastery(skill.id, user.facts) : getMastery(user.skills[skill.id], undefined);
+        const mastery: Mastery = isKinder || isTableTrackSkill(skill.id) ? getSkillMastery(skill.id, user.facts) : getMastery(user.skills[skill.id], isWordSkill(skill.id) ? WORD_MASTERY_MS : undefined);
         const name = t(skill.nameKey, lang);
         return (
             <SkillCard
@@ -240,6 +247,15 @@ export const MapScreen: React.FC<Props> = ({ onSelect, onBack, onAlbum, onOpenPa
                             <div className="grid gap-2.5 sm:grid-cols-2">
                                 {tableReview && renderCard(tableReview, true)}
                                 {tableCards}
+                            </div>
+                        </section>
+
+                        <section aria-labelledby="word-title" className="flex flex-col gap-2.5">
+                            <h2 id="word-title" className="text-xl font-black leading-tight text-amber-950">
+                                {t('wordTitle', lang)}
+                            </h2>
+                            <div className="grid gap-2.5 sm:grid-cols-2">
+                                {wordSkills.map((skill, i) => renderCard(skill, isSkillUnlocked(wordSkills, user.stars, i)))}
                             </div>
                         </section>
 

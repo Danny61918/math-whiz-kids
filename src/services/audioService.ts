@@ -9,11 +9,16 @@ export interface AudioService {
 }
 
 class WebAudioService implements AudioService {
+    /** One shared context: browsers allow only a few, so one per sound would go silent after a while. */
+    private ctx: AudioContext | null = null;
+
     private playTone(frequency: number, type: OscillatorType, duration: number) {
         const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
         if (!Ctor) return;
 
-        const ctx = new Ctor();
+        if (!this.ctx || this.ctx.state === 'closed') this.ctx = new Ctor();
+        const ctx = this.ctx;
+        if (ctx.state !== 'running') void ctx.resume().catch(() => undefined);
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
 

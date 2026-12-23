@@ -6,6 +6,8 @@ import { AlbumScreen } from './components/AlbumScreen';
 import { BlitzScreen } from './components/BlitzScreen';
 import { NumberChartScreen } from './components/NumberChartScreen';
 import { SpotScreen } from './components/SpotScreen';
+import { WordScreen } from './components/WordScreen';
+import { isWordSkill } from './data/skills';
 import { DiagnosticScreen } from './components/DiagnosticScreen';
 import { PackOpenModal } from './components/PackOpenModal';
 import { useCurrentUser, useLanguage } from './store/useGameStore';
@@ -14,7 +16,7 @@ import { t } from './utils/i18n';
 // three.js is only downloaded when a child opens the island.
 const BlockWorldScreen = lazy(() => import('./components/BlockWorldScreen'));
 
-type Screen = 'setup' | 'map' | 'game' | 'album' | 'chart' | 'blitz' | 'diagnostic' | 'world' | 'spot';
+type Screen = 'setup' | 'map' | 'game' | 'album' | 'chart' | 'blitz' | 'diagnostic' | 'world' | 'spot' | 'word';
 
 function App() {
   const [screen, setScreen] = useState<Screen>('setup');
@@ -28,13 +30,18 @@ function App() {
     document.documentElement.lang = language;
   }, [language]);
 
+  const openSkill = (id: string) => {
+    setSkillId(id);
+    setScreen(isWordSkill(id) ? 'word' : 'game');
+  };
+
   const openWorld = (shop: boolean) => {
     setShopFirst(shop);
     setScreen('world');
   };
 
   // Without a current user only the setup screen makes sense.
-  const current: Screen = !user ? 'setup' : screen === 'game' && !skillId ? 'map' : screen;
+  const current: Screen = !user ? 'setup' : (screen === 'game' || screen === 'word') && !skillId ? 'map' : screen;
 
   return (
     <div className="App">
@@ -49,10 +56,7 @@ function App() {
           onWorld={() => openWorld(false)}
           onSpot={() => setScreen('spot')}
           onOpenPack={() => setPackOpen(true)}
-          onSelect={(id) => {
-            setSkillId(id);
-            setScreen('game');
-          }}
+          onSelect={openSkill}
         />
       )}
       {current === 'game' && skillId && (
@@ -60,7 +64,17 @@ function App() {
           key={skillId}
           skillId={skillId}
           onBack={() => setScreen('map')}
-          onNext={setSkillId}
+          onNext={openSkill}
+          onBlocks={() => openWorld(true)}
+          onOpenPack={() => setPackOpen(true)}
+        />
+      )}
+      {current === 'word' && skillId && (
+        <WordScreen
+          key={skillId}
+          skillId={skillId}
+          onBack={() => setScreen('map')}
+          onNext={openSkill}
           onBlocks={() => openWorld(true)}
           onOpenPack={() => setPackOpen(true)}
         />
@@ -69,10 +83,7 @@ function App() {
       {current === 'diagnostic' && (
         <DiagnosticScreen
           onBack={() => setScreen('map')}
-          onStart={(id) => {
-            setSkillId(id);
-            setScreen('game');
-          }}
+          onStart={openSkill}
         />
       )}
       {current === 'spot' && <SpotScreen onBack={() => setScreen('map')} onOpenPack={() => setPackOpen(true)} onBlocks={() => openWorld(true)} />}

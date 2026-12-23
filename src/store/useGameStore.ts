@@ -3,7 +3,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { storageService } from '../services/storageService';
 import type { Language } from '../utils/i18n';
 import type { UserMode } from '../data/skills';
-import { migrateV1ToV2, migrateV2ToV3, migrateV3ToV4, migrateV4ToV5, migrateV5ToV6 } from './migration';
+import { migrateV1ToV2, migrateV2ToV3, migrateV3ToV4, migrateV4ToV5, migrateV5ToV6, migrateV6ToV7 } from './migration';
 import { parseFactKey, type FactKey } from '../data/facts';
 import { parseTableKey, tableFastMs } from '../data/tableFacts';
 import { seedDiagnosticFact, updateFact, type FactStats } from '../utils/factProgress';
@@ -16,6 +16,7 @@ import { dayKey, isMilestone, updateStreak, type StreakState } from '../utils/st
 import type { Rng } from '../utils/mathEngine';
 import { BLOCK_PRICE, STARTER_BLOCKS, getBlockPiece } from '../data/blocks';
 import { MISTAKE_LIMIT, type Mistake, type MistakeOutcome } from '../utils/mistakes';
+import type { StepRecent, WordStep } from '../utils/wordProblem';
 import { cleanWorld, type PlacedBlock } from '../utils/blockWorld';
 
 export type { Language, UserMode, StreakState, FactStats };
@@ -50,6 +51,15 @@ export interface UserProfile {
     blocks: Record<string, number>; // building pieces owned, placed ones included
     world: PlacedBlock[]; // pieces standing on the player's island
     mistakes: Mistake[]; // latest wrong answers, newest last
+    wordSteps: Record<string, StepRecent>; // word problems: latest first-try results per skill and step
+    history: Record<string, DayStats>; // answers per day
+    theme: string; // island scenery
+    missions: string[]; // finished building missions
+}
+
+export interface DayStats {
+    answered: number;
+    correct: number;
 }
 
 export interface SessionResult {
@@ -111,6 +121,9 @@ interface GameState {
     recordBlitz: (score: number, now?: Date) => BlitzRecordResult | null;
     /** Logs a wrong answer and returns its id. */
     recordMistake: (mistake: Omit<Mistake, 'id' | 'day'>, now?: Date) => number | null;
+    recordWordStep: (skillId: string, step: WordStep, ok: boolean) => void;
+    setTheme: (theme: string) => void;
+    finishMissions: (ids: string[]) => void;
     settleMistake: (id: number, outcome: MistakeOutcome) => void;
     completeSession: (result: SessionResult) => SessionSummary | null;
     openPack: (rng?: Rng) => PackResult | false;
@@ -138,12 +151,17 @@ const EMPTY_PROGRESS = {
     blocks: STARTER_BLOCKS,
     world: [],
     mistakes: [],
+    wordSteps: {},
+    history: {},
+    theme: 'meadow',
+    missions: [],
 } satisfies Pick<
     UserProfile,
-    'skills' | 'stars' | 'cards' | 'tickets' | 'pity' | 'streak' | 'dailyBonusDay' | 'totalSessions' | 'facts' | 'chartClaims' | 'blitzBest' | 'blitzBestDay' | 'blocks' | 'world' | 'mistakes'
+    'skills' | 'stars' | 'cards' | 'tickets' | 'pity' | 'streak' | 'dailyBonusDay' | 'totalSessions' | 'facts' | 'chartClaims' | 'blitzBest' | 'blitzBestDay' | 'blocks' | 'world' | 'mistakes' | 'wordSteps' | 'history' | 'theme' | 'missions'
 >;
 
 const RECENT_LIMIT = 10;
+const HISTORY_DAYS = 120;
 const EMA_ALPHA = 0.2;
 
 function updateCurrentUser(
@@ -212,7 +230,11 @@ export const useGameStore = create<GameState>()(
                         avgTimeMs: prev ? prev.avgTimeMs * (1 - EMA_ALPHA) + timeMs * EMA_ALPHA : timeMs,
                         lastPlayedAt: Date.now(),
                     };
-                    return { ...user, skills: { ...user.skills, [skillId]: stats } };
+                    const today = dayKey(new Date());
+                    const day = user.history[today] ?? { answered: 0, correct: 0 };
+                    const history = { ...user.history, [today]: { answered: day.answered + 1, correct: day.correct + (correct ? 1 : 0) } };
+                    for (const old of Object.keys(history).sort().slice(0, -HISTORY_DAYS)) delete history[old];
+                    return { ...user, skills: { ...user.skills, [skillId]: stats }, history };
                 });
             },
 
@@ -272,6 +294,21 @@ export const useGameStore = create<GameState>()(
                     return { ...user, mistakes: [...user.mistakes, { ...mistake, id, day: dayKey(now) }].slice(-MISTAKE_LIMIT) };
                 });
                 return id;
+            },
+
+            recordWordStep: (skillId, step, ok) => {
+                updateCurrentUser(set, (user) => {
+                    const own = user.wordSteps[skillId] ?? {};
+                    return { ...user, wordSteps: { ...user.wordSteps, [skillId]: { ...own, [step]: [...(own[step] ?? []), ok].slice(-RECENT_LIMIT) } } };
+                });
+            },
+
+            setTheme: (theme) => {
+                updateCurrentUser(set, (user) => ({ ...user, theme }));
+            },
+
+            finishMissions: (ids) => {
+                updateCurrentUser(set, (user) => ({ ...user, missions: [...new Set([...user.missions, ...ids])] }));
             },
 
             settleMistake: (id, outcome) => {
@@ -357,7 +394,7 @@ export const useGameStore = create<GameState>()(
         }),
         {
             name: 'math-whiz-kids-storage',
-            version: 6,
+            version: 7,
             storage: createJSONStorage(() => storageAdapter),
             migrate: (persisted, version) => {
                 let state: unknown = persisted;
@@ -366,6 +403,7 @@ export const useGameStore = create<GameState>()(
                 if (version < 4) state = migrateV3ToV4(state);
                 if (version < 5) state = migrateV4ToV5(state);
                 if (version < 6) state = migrateV5ToV6(state);
+                if (version < 7) state = migrateV6ToV7(state);
                 return state as PersistedState;
             },
         },

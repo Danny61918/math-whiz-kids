@@ -8,7 +8,7 @@ import { STARTER_BLOCKS } from '../data/blocks';
 
 type V4Keys = 'facts' | 'chartClaims' | 'blitzBest' | 'blitzBestDay';
 type V5Keys = 'blocks' | 'world';
-type UserProfileV5 = Omit<UserProfile, 'mistakes'>;
+type UserProfileV5 = Omit<UserProfile, 'mistakes' | 'wordSteps' | 'history' | 'theme' | 'missions'>;
 type UserProfileV4 = Omit<UserProfileV5, V5Keys>;
 type UserProfileV3 = Omit<UserProfileV4, V4Keys>;
 type V3Keys = 'stars' | 'cards' | 'tickets' | 'pity' | 'streak' | 'dailyBonusDay' | 'totalSessions';
@@ -235,9 +235,15 @@ export function migrateV4ToV5(persisted: unknown, today: string = dayKey(new Dat
     return { users, currentUserId: base.currentUserId };
 }
 
-/** v5 -> v6: adds the empty mistake log. Everything else is kept as is. */
-export function migrateV5ToV6(persisted: unknown): unknown {
+/** Adds new fields to every user and keeps everything else as is. */
+function addFields(persisted: unknown, fields: () => Record<string, unknown>): unknown {
     if (!isRecord(persisted) || !isRecord(persisted.users)) return { users: {}, currentUserId: null };
-    const users = Object.fromEntries(Object.entries(persisted.users).map(([id, user]) => [id, isRecord(user) ? { ...user, mistakes: [] } : user]));
+    const users = Object.fromEntries(Object.entries(persisted.users).map(([id, user]) => [id, isRecord(user) ? { ...user, ...fields() } : user]));
     return { ...persisted, users };
 }
+
+/** v5 -> v6: the empty mistake log. */
+export const migrateV5ToV6 = (persisted: unknown): unknown => addFields(persisted, () => ({ mistakes: [] }));
+
+/** v6 -> v7: word-problem steps, daily history, island theme and building missions. */
+export const migrateV6ToV7 = (persisted: unknown): unknown => addFields(persisted, () => ({ wordSteps: {}, history: {}, theme: 'meadow', missions: [] }));

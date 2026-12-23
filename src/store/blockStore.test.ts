@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BLOCK_PRICE, STARTER_BLOCKS } from '../data/blocks';
-import { migrateV4ToV5, migrateV5ToV6 } from './migration';
+import { migrateV4ToV5, migrateV5ToV6, migrateV6ToV7 } from './migration';
 import { useGameStore } from './useGameStore';
 
 const store = () => useGameStore.getState();
@@ -78,5 +78,19 @@ describe('mistake log (v6)', () => {
         const user = { id: 'a', blocks: { car: 2 }, world: [{ id: 1 }] };
         expect(migrateV5ToV6({ users: { a: user }, currentUserId: 'a' })).toEqual({ users: { a: { ...user, mistakes: [] } }, currentUserId: 'a' });
         expect(migrateV5ToV6(null)).toEqual({ users: {}, currentUserId: null });
+    });
+});
+
+describe('migrateV6ToV7', () => {
+    const added = { wordSteps: {}, history: {}, theme: 'meadow', missions: [] };
+    it('adds the new fields and keeps blocks, island and mistakes', () => {
+        const user = { id: 'a', coins: 70, blocks: { cube: 5 }, world: [{ id: 'p1' }], mistakes: [{ id: 1, kind: 'carry' }] };
+        expect(migrateV6ToV7({ users: { a: user }, currentUserId: 'a' })).toEqual({ users: { a: { ...user, ...added } }, currentUserId: 'a' });
+        expect(migrateV6ToV7(null)).toEqual({ users: {}, currentUserId: null });
+    });
+    it('a v4 save goes all the way to v7', () => {
+        const v4 = { users: { a: { id: 'a', name: 'A', avatar: '🐱', mode: 'grade4', language: 'zh-TW', coins: 90, facts: {} } }, currentUserId: 'a' };
+        const out = migrateV6ToV7(migrateV5ToV6(migrateV4ToV5(v4))) as { users: Record<string, unknown> };
+        expect(out.users.a).toMatchObject({ coins: 90, world: [], mistakes: [], ...added });
     });
 });

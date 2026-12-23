@@ -9,7 +9,7 @@ export interface Skill {
     order: number;
     multiplier: number;
     /** Unlock chain / recommendation track. Absent = 'main'. */
-    track?: 'main' | 'table';
+    track?: 'main' | 'table' | 'word';
 }
 
 export const skills: Skill[] = [
@@ -50,6 +50,15 @@ export const specialSkills: Skill[] = [
 /** Grade 4 "spot the mistake": checking somebody else's written calculation (outside the unlock chain). */
 export const SPOT_SKILL: Skill = { id: 'g_spot', mode: 'grade4', nameKey: 'skill_g_spot', order: 0, multiplier: 1.0 };
 
+/** Grade 4 word problems: five problems per session, so each one pays about double. Own unlock chain, own screen. */
+export const wordSkills: Skill[] = [
+    { id: 'g_w1', mode: 'grade4', nameKey: 'skill_g_w1', order: 1, multiplier: 2.0, track: 'word' },
+    { id: 'g_w2', mode: 'grade4', nameKey: 'skill_g_w2', order: 2, multiplier: 2.0, track: 'word' },
+    { id: 'g_w3', mode: 'grade4', nameKey: 'skill_g_w3', order: 3, multiplier: 2.4, track: 'word' },
+    { id: 'g_w4', mode: 'grade4', nameKey: 'skill_g_w4', order: 4, multiplier: 2.4, track: 'word' },
+];
+export const isWordSkill = (id: string): boolean => wordSkills.some((s) => s.id === id);
+
 /** Grade 4 times-table ladder (its own sequential track). Never part of skillsForMode(). */
 export const tableSkills: Skill[] = [
     { id: 'g_x25', mode: 'grade4', nameKey: 'skill_g_x25', order: 1, multiplier: 1.0, track: 'table' },
@@ -80,5 +89,5 @@ export function skillsForMode(mode: UserMode): Skill[] {
 
 export function getSkill(id: string): Skill | undefined {
     if (id === SPOT_SKILL.id) return SPOT_SKILL;
-    return skills.find((s) => s.id === id) ?? specialSkills.find((s) => s.id === id) ?? tableSkills.find((s) => s.id === id) ?? specialTableSkills.find((s) => s.id === id);
+    return skills.find((s) => s.id === id) ?? wordSkills.find((s) => s.id === id) ?? specialSkills.find((s) => s.id === id) ?? tableSkills.find((s) => s.id === id) ?? specialTableSkills.find((s) => s.id === id);
 }
