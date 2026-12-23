@@ -3,7 +3,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { storageService } from '../services/storageService';
 import type { Language } from '../utils/i18n';
 import type { UserMode } from '../data/skills';
-import { migrateV1ToV2, migrateV2ToV3, migrateV3ToV4, migrateV4ToV5, migrateV5ToV6, migrateV6ToV7 } from './migration';
+import { SAVE_VERSION, migrateSave } from './migration';
 import { parseFactKey, type FactKey } from '../data/facts';
 import { parseTableKey, tableFastMs } from '../data/tableFacts';
 import { seedDiagnosticFact, updateFact, type FactStats } from '../utils/factProgress';
@@ -125,6 +125,8 @@ interface GameState {
     setTheme: (theme: string) => void;
     finishMissions: (ids: string[]) => void;
     settleMistake: (id: number, outcome: MistakeOutcome) => void;
+    /** Replaces every player, e.g. with a checked backup file. */
+    replaceAll: (state: PersistedState) => void;
     completeSession: (result: SessionResult) => SessionSummary | null;
     openPack: (rng?: Rng) => PackResult | false;
     /** Spends BLOCK_PRICE coins on one piece. False (and no change) when the player cannot afford it. */
@@ -315,6 +317,8 @@ export const useGameStore = create<GameState>()(
                 updateCurrentUser(set, (user) => ({ ...user, mistakes: user.mistakes.map((m) => (m.id === id ? { ...m, outcome } : m)) }));
             },
 
+            replaceAll: (state) => set({ users: state.users, currentUserId: state.currentUserId }),
+
             completeSession: (result) => {
                 let summary: SessionSummary | null = null;
                 updateCurrentUser(set, (user) => {
@@ -394,18 +398,9 @@ export const useGameStore = create<GameState>()(
         }),
         {
             name: 'math-whiz-kids-storage',
-            version: 7,
+            version: SAVE_VERSION,
             storage: createJSONStorage(() => storageAdapter),
-            migrate: (persisted, version) => {
-                let state: unknown = persisted;
-                if (version < 2) state = migrateV1ToV2(state);
-                if (version < 3) state = migrateV2ToV3(state);
-                if (version < 4) state = migrateV3ToV4(state);
-                if (version < 5) state = migrateV4ToV5(state);
-                if (version < 6) state = migrateV5ToV6(state);
-                if (version < 7) state = migrateV6ToV7(state);
-                return state as PersistedState;
-            },
+            migrate: (persisted, version) => migrateSave(persisted, version) as PersistedState,
         },
     ),
 );

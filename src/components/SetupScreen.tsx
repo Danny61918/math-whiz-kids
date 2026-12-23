@@ -8,9 +8,10 @@ const defaultLanguage = (mode: UserMode): Language => (mode === 'kinder' ? 'en' 
 
 interface Props {
     onStart: () => void;
+    onParent: () => void;
 }
 
-export const SetupScreen: React.FC<Props> = ({ onStart }) => {
+export const SetupScreen: React.FC<Props> = ({ onStart, onParent }) => {
     const users = useGameStore((s) => s.users);
     const createUser = useGameStore((s) => s.createUser);
     const switchUser = useGameStore((s) => s.switchUser);
@@ -173,6 +174,9 @@ export const SetupScreen: React.FC<Props> = ({ onStart }) => {
                     className="w-full min-h-[72px] bg-green-700 disabled:bg-slate-300 disabled:text-slate-700 text-white border-b-8 border-green-900 disabled:border-slate-400 text-3xl font-black py-4 rounded-2xl transition active:translate-y-2 active:border-b-0"
                 >
                     {t('startPractice', language)}
+                </button>
+                <button onClick={onParent} className="mt-4 min-h-14 w-full rounded-2xl border-2 border-sky-300 bg-sky-50 text-lg font-black text-sky-950">
+                    {t('parentButton', language)}
                 </button>
                 {!currentUser && <p className="mt-3 text-lg text-amber-900 font-bold">{t('selectPlayerHint', language)}</p>}
             </div>

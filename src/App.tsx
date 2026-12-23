@@ -6,6 +6,7 @@ import { AlbumScreen } from './components/AlbumScreen';
 import { BlitzScreen } from './components/BlitzScreen';
 import { NumberChartScreen } from './components/NumberChartScreen';
 import { SpotScreen } from './components/SpotScreen';
+import { ParentScreen } from './components/ParentScreen';
 import { WordScreen } from './components/WordScreen';
 import { isWordSkill } from './data/skills';
 import { DiagnosticScreen } from './components/DiagnosticScreen';
@@ -16,7 +17,7 @@ import { t } from './utils/i18n';
 // three.js is only downloaded when a child opens the island.
 const BlockWorldScreen = lazy(() => import('./components/BlockWorldScreen'));
 
-type Screen = 'setup' | 'map' | 'game' | 'album' | 'chart' | 'blitz' | 'diagnostic' | 'world' | 'spot' | 'word';
+type Screen = 'setup' | 'map' | 'game' | 'album' | 'chart' | 'blitz' | 'diagnostic' | 'world' | 'spot' | 'word' | 'parent';
 
 function App() {
   const [screen, setScreen] = useState<Screen>('setup');
@@ -41,11 +42,12 @@ function App() {
   };
 
   // Without a current user only the setup screen makes sense.
-  const current: Screen = !user ? 'setup' : (screen === 'game' || screen === 'word') && !skillId ? 'map' : screen;
+  const current: Screen = !user ? (screen === 'parent' ? 'parent' : 'setup') : (screen === 'game' || screen === 'word') && !skillId ? 'map' : screen;
 
   return (
     <div className="App">
-      {current === 'setup' && <SetupScreen onStart={() => setScreen('map')} />}
+      {current === 'setup' && <SetupScreen onStart={() => setScreen('map')} onParent={() => setScreen('parent')} />}
+      {current === 'parent' && <ParentScreen onBack={() => setScreen('setup')} />}
       {current === 'map' && (
         <MapScreen
           onBack={() => setScreen('setup')}

@@ -247,3 +247,17 @@ export const migrateV5ToV6 = (persisted: unknown): unknown => addFields(persiste
 
 /** v6 -> v7: word-problem steps, daily history, island theme and building missions. */
 export const migrateV6ToV7 = (persisted: unknown): unknown => addFields(persisted, () => ({ wordSteps: {}, history: {}, theme: 'meadow', missions: [] }));
+
+export const SAVE_VERSION = 7;
+
+/** Brings a save of any older version up to date. */
+export function migrateSave(persisted: unknown, version: number): unknown {
+    let state: unknown = persisted;
+    if (version < 2) state = migrateV1ToV2(state);
+    if (version < 3) state = migrateV2ToV3(state);
+    if (version < 4) state = migrateV3ToV4(state);
+    if (version < 5) state = migrateV4ToV5(state);
+    if (version < 6) state = migrateV5ToV6(state);
+    if (version < 7) state = migrateV6ToV7(state);
+    return state;
+}
