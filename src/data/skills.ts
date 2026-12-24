@@ -9,7 +9,7 @@ export interface Skill {
     order: number;
     multiplier: number;
     /** Unlock chain / recommendation track. Absent = 'main'. */
-    track?: 'main' | 'table' | 'word' | 'unit';
+    track?: 'main' | 'table' | 'word' | 'unit' | 'play';
     /** Where the topic is taught in the 南一 textbook ('4A-9' = first term, unit 9), revision of earlier years, or beyond the book. */
     book?: `4${'A' | 'B'}-${number}` | 'review' | 'extra';
 }
@@ -96,9 +96,26 @@ export const unitSkills: Skill[] = unitGroups.flatMap((g) => g.skills);
 export const isUnitSkill = (id: string): boolean => unitSkills.some((s) => s.id === id);
 /** Skills where the child picks the order of the steps; the other units fill in boxes. */
 export const isOrderSkill = (id: string): boolean => ['g_o5', 'g_o1', 'g_o2', 'g_o3'].includes(id);
+/** Spoken levels for children who cannot read yet. Fewer questions than a normal practice, so each pays a little more. */
+export const kinderGroups: { id: string; titleKey: TranslationKey; icon: string; skills: Skill[] }[] = [
+    { id: 'ten', titleKey: 'play_ten', icon: '🔟', skills: [
+        { id: 'kt1', mode: 'kinder', nameKey: 'skill_kt1', order: 1, multiplier: 1.3, track: 'play' },
+        { id: 'kt2', mode: 'kinder', nameKey: 'skill_kt2', order: 2, multiplier: 1.3, track: 'play' },
+        { id: 'kt3', mode: 'kinder', nameKey: 'skill_kt3', order: 3, multiplier: 1.3, track: 'play' },
+        { id: 'kt4', mode: 'kinder', nameKey: 'skill_kt4', order: 4, multiplier: 1.3, track: 'play' },
+    ] },
+    { id: 'story', titleKey: 'play_story', icon: '📖', skills: [
+        { id: 'ks1', mode: 'kinder', nameKey: 'skill_ks1', order: 1, multiplier: 1.5, track: 'play' },
+        { id: 'ks2', mode: 'kinder', nameKey: 'skill_ks2', order: 2, multiplier: 1.5, track: 'play' },
+        { id: 'ks3', mode: 'kinder', nameKey: 'skill_ks3', order: 3, multiplier: 1.5, track: 'play' },
+    ] },
+];
+export const playSkills: Skill[] = kinderGroups.flatMap((g) => g.skills);
+export const isPlaySkill = (id: string): boolean => playSkills.some((s) => s.id === id);
+
 /** The next skill of the same topic. */
 export function nextInUnit(id: string): string | undefined {
-    const list = unitGroups.find((g) => g.skills.some((s) => s.id === id))?.skills ?? [];
+    const list = [...unitGroups, ...kinderGroups].find((g) => g.skills.some((s) => s.id === id))?.skills ?? [];
     return list[list.findIndex((s) => s.id === id) + 1]?.id;
 }
 
@@ -132,5 +149,5 @@ export function skillsForMode(mode: UserMode): Skill[] {
 
 export function getSkill(id: string): Skill | undefined {
     if (id === SPOT_SKILL.id) return SPOT_SKILL;
-    return skills.find((s) => s.id === id) ?? wordSkills.find((s) => s.id === id) ?? unitSkills.find((s) => s.id === id) ?? specialSkills.find((s) => s.id === id) ?? tableSkills.find((s) => s.id === id) ?? specialTableSkills.find((s) => s.id === id);
+    return skills.find((s) => s.id === id) ?? wordSkills.find((s) => s.id === id) ?? unitSkills.find((s) => s.id === id) ?? playSkills.find((s) => s.id === id) ?? specialSkills.find((s) => s.id === id) ?? tableSkills.find((s) => s.id === id) ?? specialTableSkills.find((s) => s.id === id);
 }

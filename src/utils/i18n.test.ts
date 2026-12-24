@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { skills, specialSkills, tableSkills, unitSkills, wordSkills } from '../data/skills';
+import { playSkills, skills, specialSkills, tableSkills, unitSkills, wordSkills } from '../data/skills';
 import { t, translations } from './i18n';
 
 describe('i18n', () => {
@@ -12,7 +12,7 @@ describe('i18n', () => {
         }
     });
     it('has a name for every skill', () => {
-        for (const s of [...skills, ...specialSkills, ...tableSkills, ...wordSkills, ...unitSkills]) {
+        for (const s of [...skills, ...specialSkills, ...tableSkills, ...wordSkills, ...unitSkills, ...playSkills]) {
             expect(t(s.nameKey, 'en')).not.toBe(s.nameKey);
             expect(t(s.nameKey, 'zh-TW')).not.toBe(s.nameKey);
         }

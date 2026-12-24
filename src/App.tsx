@@ -10,7 +10,8 @@ import { ParentScreen } from './components/ParentScreen';
 import { WordScreen } from './components/WordScreen';
 import { OrderScreen } from './components/OrderScreen';
 import { UnitScreen } from './components/UnitScreen';
-import { isOrderSkill, isUnitSkill, isWordSkill } from './data/skills';
+import { KinderPlayScreen } from './components/KinderPlayScreen';
+import { isOrderSkill, isPlaySkill, isUnitSkill, isWordSkill } from './data/skills';
 import { DiagnosticScreen } from './components/DiagnosticScreen';
 import { PackOpenModal } from './components/PackOpenModal';
 import { useCurrentUser, useLanguage } from './store/useGameStore';
@@ -19,7 +20,7 @@ import { t } from './utils/i18n';
 // three.js is only downloaded when a child opens the island.
 const BlockWorldScreen = lazy(() => import('./components/BlockWorldScreen'));
 
-type Screen = 'setup' | 'map' | 'game' | 'album' | 'chart' | 'blitz' | 'diagnostic' | 'world' | 'spot' | 'word' | 'unit' | 'parent';
+type Screen = 'setup' | 'map' | 'game' | 'album' | 'chart' | 'blitz' | 'diagnostic' | 'world' | 'spot' | 'word' | 'unit' | 'play' | 'parent';
 
 function App() {
   const [screen, setScreen] = useState<Screen>('setup');
@@ -35,7 +36,7 @@ function App() {
 
   const openSkill = (id: string) => {
     setSkillId(id);
-    setScreen(isWordSkill(id) ? 'word' : isUnitSkill(id) ? 'unit' : 'game');
+    setScreen(isWordSkill(id) ? 'word' : isUnitSkill(id) ? 'unit' : isPlaySkill(id) ? 'play' : 'game');
   };
 
   const openWorld = (shop: boolean) => {
@@ -44,7 +45,7 @@ function App() {
   };
 
   // Without a current user only the setup screen makes sense.
-  const current: Screen = !user ? (screen === 'parent' ? 'parent' : 'setup') : (screen === 'game' || screen === 'word' || screen === 'unit') && !skillId ? 'map' : screen;
+  const current: Screen = !user ? (screen === 'parent' ? 'parent' : 'setup') : (screen === 'game' || screen === 'word' || screen === 'unit' || screen === 'play') && !skillId ? 'map' : screen;
 
   const UnitPractice = skillId && isOrderSkill(skillId) ? OrderScreen : UnitScreen;
 
@@ -87,6 +88,16 @@ function App() {
       )}
       {current === 'unit' && skillId && (
         <UnitPractice
+          key={skillId}
+          skillId={skillId}
+          onBack={() => setScreen('map')}
+          onNext={openSkill}
+          onBlocks={() => openWorld(true)}
+          onOpenPack={() => setPackOpen(true)}
+        />
+      )}
+      {current === 'play' && skillId && (
+        <KinderPlayScreen
           key={skillId}
           skillId={skillId}
           onBack={() => setScreen('map')}

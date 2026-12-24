@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { REVIEW_SKILL_ID, SPOT_SKILL, TABLE_REVIEW_SKILL, skillsForMode, skillsForTrack, specialSkills, wordSkills, isWordSkill, unitGroups, type Skill } from '../data/skills';
+import { REVIEW_SKILL_ID, SPOT_SKILL, TABLE_REVIEW_SKILL, skillsForMode, skillsForTrack, specialSkills, wordSkills, isWordSkill, isPlaySkill, kinderGroups, unitGroups, type Skill } from '../data/skills';
 import { useCurrentUser } from '../store/useGameStore';
 import { getMastery, getSkillMastery, recommendedSkillId, type Mastery } from '../utils/mastery';
 import { bookLabel, nameParts } from '../utils/skillName';
@@ -34,6 +34,13 @@ const SKILL_ICONS: Record<string, string> = {
     k_plus89: '🚀',
     k_mixed: '🏆',
     k_review: '🔁',
+    kt1: '🚌',
+    kt2: '9️⃣',
+    kt3: '8️⃣',
+    kt4: '💡',
+    ks1: '🐥',
+    ks2: '🍪',
+    ks3: '⚖️',
     g_spot: '🔍',
     g_w1: '📖',
     g_w2: '🧐',
@@ -106,7 +113,7 @@ export const MapScreen: React.FC<Props> = ({ onSelect, onBack, onAlbum, onOpenPa
     const renderCard = (skill: Skill, unlocked: boolean) => {
         const isReview = skill.id === REVIEW_SKILL_ID || skill.id === TABLE_REVIEW_SKILL.id;
         const stars = user.stars[skill.id] ?? 0;
-        const mastery: Mastery = isKinder || isTableTrackSkill(skill.id) ? getSkillMastery(skill.id, user.facts) : getMastery(user.skills[skill.id], isWordSkill(skill.id) ? WORD_MASTERY_MS : skill.track === 'unit' ? UNIT_MASTERY_MS : undefined);
+        const mastery: Mastery = (isKinder && !isPlaySkill(skill.id)) || isTableTrackSkill(skill.id) ? getSkillMastery(skill.id, user.facts) : getMastery(user.skills[skill.id], isWordSkill(skill.id) ? WORD_MASTERY_MS : skill.track === 'unit' ? UNIT_MASTERY_MS : undefined);
         const name = t(skill.nameKey, lang);
         return (
             <SkillCard
@@ -205,10 +212,25 @@ export const MapScreen: React.FC<Props> = ({ onSelect, onBack, onAlbum, onOpenPa
                 <h1 className="sr-only">{t('chooseSkill', lang)}</h1>
 
                 {isKinder ? (
-                    <div className="grid gap-2.5 sm:grid-cols-2">
-                        {review && renderCard(review, true)}
-                        {list.map((skill, i) => renderCard(skill, isSkillUnlocked(list, user.stars, i)))}
-                    </div>
+                    <>
+                        {kinderGroups.map((g) => (
+                            <section key={g.id} aria-labelledby={`play-${g.id}`} className="flex flex-col gap-2.5">
+                                <h2 id={`play-${g.id}`} className="text-xl font-black leading-tight text-amber-950">
+                                    🔊 {t(g.titleKey, lang)}
+                                </h2>
+                                <div className="grid gap-2.5 sm:grid-cols-2">{chainCards(g.skills, 1)}</div>
+                            </section>
+                        ))}
+                        <section aria-labelledby="plus-minus-title" className="flex flex-col gap-2.5">
+                            <h2 id="plus-minus-title" className="text-xl font-black leading-tight text-amber-950">
+                                ➕➖ {t('plusMinusTitle', lang)}
+                            </h2>
+                            <div className="grid gap-2.5 sm:grid-cols-2">
+                                {review && renderCard(review, true)}
+                                {list.map((skill, i) => renderCard(skill, isSkillUnlocked(list, user.stars, i)))}
+                            </div>
+                        </section>
+                    </>
                 ) : (
                     <>
                         {showDiagnosticCard && (

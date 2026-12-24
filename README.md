@@ -32,6 +32,9 @@ Pushes to `main` run `.github/workflows/deploy.yml`: install, test, build, then 
 ## Fluency engine (kinder)
 Kindergarten mode tracks every one-digit addition/subtraction fact, adapts question selection to weak facts, fades the ten-frame aid as facts become fluent, and shows progress on a Number Chart. See `docs/v2-phase3-fluency-spec.md`.
 
+## Spoken levels (kinder)
+For children who cannot read yet: "Make ten" and "Story time" (`src/data/kinderPlay.ts`, `src/utils/kinderPlay.ts`, `KinderPlayScreen`). Every sentence is a recording in `public/voice` (Chinese or English, chosen on the practice screen) next to a short English sentence. After changing a sentence run `scripts/make_voice.py`; a test fails while a recording is missing or belongs to an older text.
+
 ## Building blocks and the 3D island
 Coins buy building pieces (`src/data/blocks.ts`; every piece costs `BLOCK_PRICE`, about one practice session), which are placed on each player's own 3D island. Grid rules live in `src/utils/blockWorld.ts` (pure, tested), models and the three.js scene in `src/world3d/`. three.js is loaded only when the island opens. Plan for the next phases: `docs/roadmap.md`.
 The child can walk around the island (`src/utils/walk.ts`), finish building missions that unlock scenery (`src/data/missions.ts`, `src/data/islands.ts`), switch to night and take a photo.
