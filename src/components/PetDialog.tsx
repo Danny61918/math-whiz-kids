@@ -116,7 +116,7 @@ export const PetDialog: React.FC<Props> = ({ user, pictures, onClose, onPractice
                                 <button key={idea} aria-pressed={draft === idea} onClick={() => setDraft(idea)} className={`min-h-14 rounded-2xl border-4 text-lg font-black ${draft === idea ? 'border-pink-600 bg-pink-50' : 'border-sky-200 bg-sky-50'}`}>{idea}</button>
                             ))}
                         </div>
-                        <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={PET_NAME_MAX * 2} aria-label={t('petNameType', lang)} placeholder={`✏️ ${t('petNameType', lang)}`} className="min-h-14 rounded-2xl border-[3px] border-slate-300 px-4 text-center text-xl font-black placeholder:text-slate-600" />
+                        <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={PET_NAME_MAX} aria-label={t('petNameType', lang)} placeholder={`✏️ ${t('petNameType', lang)}`} className="min-h-14 rounded-2xl border-[3px] border-slate-300 px-4 text-center text-xl font-black placeholder:text-slate-600" />
                         <div className="grid grid-cols-2 gap-2">
                             <button onClick={() => setNaming(null)} className={plain}>{t('cancel', lang)}</button>
                             <button onClick={confirmName} disabled={!cleanPetName(draft)} className={`${green} disabled:border-slate-400 disabled:bg-slate-300 disabled:text-slate-700`}>

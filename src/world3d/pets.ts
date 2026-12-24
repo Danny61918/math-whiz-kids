@@ -142,7 +142,7 @@ export class PetPack {
                 w.path.shift();
                 w.spot = w.path[0];
                 w.stepStart += STEP_MS;
-                if (w.path.length <= 1) w.nextWalk = now + (this.leader && far(this.leader, w.spot) > ROAM ? 300 : 2500 + Math.random() * 4500);
+                if (w.path.length <= 1) w.nextWalk = now + (this.leader && (far(this.leader, w.spot) > ROAM || this.leader[1] !== w.spot[1]) ? 300 : 2500 + Math.random() * 4500);
             }
             this.pose(w, now);
             if (w.path.length > 1 || w.joyStart !== null) moving = true;
@@ -181,12 +181,13 @@ export class PetPack {
     private planWalk(w: Walker, now: number): void {
         const map = this.map;
         if (!map) return;
-        const around = this.leader ?? w.spot;
+        const leader = this.leader;
         const others = [...this.walkers.values()].filter((o) => o !== w).map((o) => o.path.at(-1) ?? o.spot);
-        if (this.leader) others.push(this.leader);
+        if (leader) others.push(leader);
         const spots = [...reachable(map, w.spot).values()].map((v) => v.spot).filter((s) => !sameCell(s, w.spot) && !others.some((o) => sameCell(o, s)));
-        const near = spots.filter((s) => far(s, around) <= (this.leader ? 2 : ROAM));
-        const goal = near.length > 0 ? near[Math.floor(Math.random() * near.length)] : this.leader ?? undefined;
+        // Beside the child also means as high as the child: up on the bridge, not under it.
+        const near = spots.filter((s) => (leader ? far(s, leader) <= 2 && s[1] === leader[1] : far(s, w.spot) <= ROAM));
+        const goal = near.length > 0 ? near[Math.floor(Math.random() * near.length)] : leader ? nearest(spots, leader) : undefined;
         if (!goal) {
             w.nextWalk = now + 5000;
             return;
