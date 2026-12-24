@@ -18,8 +18,8 @@ export const TenPicture: React.FC<TenProps> = ({ puzzle, moved, onMove, lang }) 
     const { a, b, type } = puzzle;
     const bus = type === 'friend';
     const frame = cells(10).map((i) => (
-        <span key={i} className={`${CELL} ${i < a ? 'border-amber-700 bg-amber-400' : i < a + moved ? 'animate-star-pop border-sky-800 bg-sky-400' : 'border-dashed border-slate-500 bg-white'}`}>
-            {bus && i < a + moved && <span className="text-[clamp(16px,min(5vw,3.4dvh),32px)] leading-none">{i < a ? '😀' : '😄'}</span>}
+        <span key={i} className={`${CELL} ${i < a ? 'border-amber-700 bg-amber-400' : i < a + moved ? 'animate-star-pop border-sky-900 bg-sky-500' : 'border-dashed border-slate-500 bg-white'}`}>
+            {bus && i < a + moved && <span className="text-[clamp(16px,min(5vw,3.4dvh),32px)] leading-none">{i < a ? '😀' : '🐻'}</span>}
         </span>
     ));
     if (bus) {

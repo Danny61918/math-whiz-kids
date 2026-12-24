@@ -33,16 +33,16 @@ const TAKE: [number, number][] = [[5, 2], [7, 3], [8, 5], [10, 4]];
 const COMPARE: [number, number][] = [[5, 3], [6, 2], [8, 5], [9, 6]];
 
 export const stories: Story[] = [
-    { id: 'chicks', kind: 'join', item: '🐥', numbers: JOIN, zh: (a, b) => `草地上有${a}隻小雞，又來了${b}隻，現在有幾隻？`, en: (a, b) => `${a} chicks. ${b} more come. How many now?` },
-    { id: 'cars', kind: 'join', item: '🚗', numbers: JOIN, zh: (a, b) => `停車場有${a}輛車，又開來${b}輛，現在有幾輛？`, en: (a, b) => `${a} cars. ${b} more come. How many now?` },
-    { id: 'fish', kind: 'join', item: '🐟', numbers: JOIN, zh: (a, b) => `水裡有${a}條魚，又游來${b}條，現在有幾條？`, en: (a, b) => `${a} fish. ${b} more come. How many now?` },
-    { id: 'apples', kind: 'join', item: '🍎', numbers: JOIN, zh: (a, b) => `籃子裡有${a}顆蘋果，又放進${b}顆，現在有幾顆？`, en: (a, b) => `${a} apples. Put in ${b} more. How many now?` },
-    { id: 'cats', kind: 'join', item: '🐱', numbers: JOIN, zh: (a, b) => `家裡有${a}隻小貓，又來了${b}隻，現在有幾隻？`, en: (a, b) => `${a} cats. ${b} more come. How many now?` },
-    { id: 'candies', kind: 'take', item: '🍬', numbers: TAKE, zh: (a, b) => `盒子裡有${a}顆糖果，吃掉${b}顆，還剩幾顆？`, en: (a, b) => `${a} candies. We eat ${b}. How many are left?` },
-    { id: 'birds', kind: 'take', item: '🐦', numbers: TAKE, zh: (a, b) => `樹上有${a}隻小鳥，飛走${b}隻，還剩幾隻？`, en: (a, b) => `${a} birds. ${b} fly away. How many are left?` },
-    { id: 'balloons', kind: 'take', item: '🎈', numbers: TAKE, zh: (a, b) => `小熊有${a}個氣球，飛走${b}個，還剩幾個？`, en: (a, b) => `${a} balloons. ${b} fly away. How many are left?` },
-    { id: 'cookies', kind: 'take', item: '🍪', numbers: TAKE, zh: (a, b) => `盤子裡有${a}片餅乾，吃掉${b}片，還剩幾片？`, en: (a, b) => `${a} cookies. We eat ${b}. How many are left?` },
-    { id: 'frogs', kind: 'take', item: '🐸', numbers: TAKE, zh: (a, b) => `池塘邊有${a}隻青蛙，跳走${b}隻，還剩幾隻？`, en: (a, b) => `${a} frogs. ${b} jump away. How many are left?` },
+    { id: 'chicks', kind: 'join', item: '🐥', numbers: JOIN, zh: (a, b) => `草地上有${a}隻小雞，又來了${b}隻，現在有幾隻？`, en: (a, b) => `There are ${a} chicks. ${b} more come. How many now?` },
+    { id: 'cars', kind: 'join', item: '🚗', numbers: JOIN, zh: (a, b) => `停車場有${a}輛車，又開來${b}輛，現在有幾輛？`, en: (a, b) => `There are ${a} cars. ${b} more come. How many now?` },
+    { id: 'fish', kind: 'join', item: '🐟', numbers: JOIN, zh: (a, b) => `水裡有${a}條魚，又游來${b}條，現在有幾條？`, en: (a, b) => `There are ${a} fish. ${b} more come. How many now?` },
+    { id: 'apples', kind: 'join', item: '🍎', numbers: JOIN, zh: (a, b) => `籃子裡有${a}顆蘋果，又放進${b}顆，現在有幾顆？`, en: (a, b) => `There are ${a} apples. Put in ${b} more. How many now?` },
+    { id: 'cats', kind: 'join', item: '🐱', numbers: JOIN, zh: (a, b) => `家裡有${a}隻小貓，又來了${b}隻，現在有幾隻？`, en: (a, b) => `There are ${a} cats. ${b} more come. How many now?` },
+    { id: 'candies', kind: 'take', item: '🍬', numbers: TAKE, zh: (a, b) => `盒子裡有${a}顆糖果，吃掉${b}顆，還剩幾顆？`, en: (a, b) => `There are ${a} candies. We eat ${b}. How many are left?` },
+    { id: 'birds', kind: 'take', item: '🐦', numbers: TAKE, zh: (a, b) => `樹上有${a}隻小鳥，飛走${b}隻，還剩幾隻？`, en: (a, b) => `There are ${a} birds. ${b} fly away. How many are left?` },
+    { id: 'balloons', kind: 'take', item: '🎈', numbers: TAKE, zh: (a, b) => `小熊有${a}個氣球，飛走${b}個，還剩幾個？`, en: (a, b) => `There are ${a} balloons. ${b} fly away. How many are left?` },
+    { id: 'cookies', kind: 'take', item: '🍪', numbers: TAKE, zh: (a, b) => `盤子裡有${a}片餅乾，吃掉${b}片，還剩幾片？`, en: (a, b) => `There are ${a} cookies. We eat ${b}. How many are left?` },
+    { id: 'frogs', kind: 'take', item: '🐸', numbers: TAKE, zh: (a, b) => `池塘邊有${a}隻青蛙，跳走${b}隻，還剩幾隻？`, en: (a, b) => `There are ${a} frogs. ${b} jump away. How many are left?` },
     { id: 'cat-fish', kind: 'compare', item: '🐟', owners: ['🐱', '🐰'], numbers: COMPARE, zh: (a, b) => `小貓有${a}條魚，兔子有${b}條，小貓多幾條？`, en: (a, b) => `Cat has ${a} fish. Bunny has ${b}. How many more does Cat have?` },
     { id: 'dog-bones', kind: 'compare', item: '🦴', owners: ['🐶', '🦊'], numbers: COMPARE, zh: (a, b) => `小狗有${a}根骨頭，狐狸有${b}根，小狗多幾根？`, en: (a, b) => `Dog has ${a} bones. Fox has ${b}. How many more does Dog have?` },
     { id: 'bear-apples', kind: 'compare', item: '🍎', owners: ['🐻', '🐷'], numbers: COMPARE, zh: (a, b) => `小熊有${a}顆蘋果，小豬有${b}顆，小熊多幾顆？`, en: (a, b) => `Bear has ${a} apples. Pig has ${b}. How many more does Bear have?` },
@@ -55,7 +55,7 @@ export const overTen: Record<number, [number, number][]> = Object.fromEntries(
 );
 
 export const LINES = {
-    friend: (a: number): Line => ({ id: `friend-${a}`, zh: `公車上有${many(a)}個人，再來幾個，就有十個？`, en: `${a} on the bus. How many more to make 10?` }),
+    friend: (a: number): Line => ({ id: `friend-${a}`, zh: `公車上有${many(a)}個人，再來幾個，就有十個？`, en: `There are ${a} on the bus. How many more to make 10?` }),
     plusAsk: (a: number, b: number): Line => ({ id: `ask-${a}-${b}`, zh: `${zhNumber(a)}加${zhNumber(b)}，是多少？`, en: `What is ${a} plus ${b}?` }),
     ten: (rest: number): Line => ({ id: `ten-${rest}`, zh: `十加${zhNumber(rest)}，是多少？`, en: `What is 10 plus ${rest}?` }),
     plus: (a: number, b: number): Line => ({ id: `plus-${a}-${b}`, zh: `${zhNumber(a)}加${zhNumber(b)}，等於${zhNumber(a + b)}。`, en: `${a} plus ${b} is ${a + b}.` }),

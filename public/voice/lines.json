@@ -1,7 +1,7 @@
 {
  "friend-2": {
   "zh": "公車上有兩個人，再來幾個，就有十個？",
-  "en": "2 on the bus. How many more to make 10?"
+  "en": "There are 2 on the bus. How many more to make 10?"
  },
  "plus-2-8": {
   "zh": "二加八，等於十。",
@@ -13,7 +13,7 @@
  },
  "friend-3": {
   "zh": "公車上有三個人，再來幾個，就有十個？",
-  "en": "3 on the bus. How many more to make 10?"
+  "en": "There are 3 on the bus. How many more to make 10?"
  },
  "plus-3-7": {
   "zh": "三加七，等於十。",
@@ -25,7 +25,7 @@
  },
  "friend-4": {
   "zh": "公車上有四個人，再來幾個，就有十個？",
-  "en": "4 on the bus. How many more to make 10?"
+  "en": "There are 4 on the bus. How many more to make 10?"
  },
  "plus-4-6": {
   "zh": "四加六，等於十。",
@@ -37,7 +37,7 @@
  },
  "friend-5": {
   "zh": "公車上有五個人，再來幾個，就有十個？",
-  "en": "5 on the bus. How many more to make 10?"
+  "en": "There are 5 on the bus. How many more to make 10?"
  },
  "plus-5-5": {
   "zh": "五加五，等於十。",
@@ -49,7 +49,7 @@
  },
  "friend-6": {
   "zh": "公車上有六個人，再來幾個，就有十個？",
-  "en": "6 on the bus. How many more to make 10?"
+  "en": "There are 6 on the bus. How many more to make 10?"
  },
  "plus-6-4": {
   "zh": "六加四，等於十。",
@@ -61,7 +61,7 @@
  },
  "friend-7": {
   "zh": "公車上有七個人，再來幾個，就有十個？",
-  "en": "7 on the bus. How many more to make 10?"
+  "en": "There are 7 on the bus. How many more to make 10?"
  },
  "plus-7-3": {
   "zh": "七加三，等於十。",
@@ -73,7 +73,7 @@
  },
  "friend-8": {
   "zh": "公車上有八個人，再來幾個，就有十個？",
-  "en": "8 on the bus. How many more to make 10?"
+  "en": "There are 8 on the bus. How many more to make 10?"
  },
  "plus-8-2": {
   "zh": "八加二，等於十。",
@@ -85,7 +85,7 @@
  },
  "friend-9": {
   "zh": "公車上有九個人，再來幾個，就有十個？",
-  "en": "9 on the bus. How many more to make 10?"
+  "en": "There are 9 on the bus. How many more to make 10?"
  },
  "plus-9-1": {
   "zh": "九加一，等於十。",
@@ -261,7 +261,7 @@
  },
  "chicks-3-2": {
   "zh": "草地上有三隻小雞，又來了兩隻，現在有幾隻？",
-  "en": "3 chicks. 2 more come. How many now?"
+  "en": "There are 3 chicks. 2 more come. How many now?"
  },
  "plus-3-2": {
   "zh": "三加二，等於五。",
@@ -269,7 +269,7 @@
  },
  "chicks-4-3": {
   "zh": "草地上有四隻小雞，又來了三隻，現在有幾隻？",
-  "en": "4 chicks. 3 more come. How many now?"
+  "en": "There are 4 chicks. 3 more come. How many now?"
  },
  "plus-4-3": {
   "zh": "四加三，等於七。",
@@ -277,7 +277,7 @@
  },
  "chicks-5-3": {
   "zh": "草地上有五隻小雞，又來了三隻，現在有幾隻？",
-  "en": "5 chicks. 3 more come. How many now?"
+  "en": "There are 5 chicks. 3 more come. How many now?"
  },
  "plus-5-3": {
   "zh": "五加三，等於八。",
@@ -285,7 +285,7 @@
  },
  "chicks-6-2": {
   "zh": "草地上有六隻小雞，又來了兩隻，現在有幾隻？",
-  "en": "6 chicks. 2 more come. How many now?"
+  "en": "There are 6 chicks. 2 more come. How many now?"
  },
  "plus-6-2": {
   "zh": "六加二，等於八。",
@@ -293,71 +293,71 @@
  },
  "cars-3-2": {
   "zh": "停車場有三輛車，又開來兩輛，現在有幾輛？",
-  "en": "3 cars. 2 more come. How many now?"
+  "en": "There are 3 cars. 2 more come. How many now?"
  },
  "cars-4-3": {
   "zh": "停車場有四輛車，又開來三輛，現在有幾輛？",
-  "en": "4 cars. 3 more come. How many now?"
+  "en": "There are 4 cars. 3 more come. How many now?"
  },
  "cars-5-3": {
   "zh": "停車場有五輛車，又開來三輛，現在有幾輛？",
-  "en": "5 cars. 3 more come. How many now?"
+  "en": "There are 5 cars. 3 more come. How many now?"
  },
  "cars-6-2": {
   "zh": "停車場有六輛車，又開來兩輛，現在有幾輛？",
-  "en": "6 cars. 2 more come. How many now?"
+  "en": "There are 6 cars. 2 more come. How many now?"
  },
  "fish-3-2": {
   "zh": "水裡有三條魚，又游來兩條，現在有幾條？",
-  "en": "3 fish. 2 more come. How many now?"
+  "en": "There are 3 fish. 2 more come. How many now?"
  },
  "fish-4-3": {
   "zh": "水裡有四條魚，又游來三條，現在有幾條？",
-  "en": "4 fish. 3 more come. How many now?"
+  "en": "There are 4 fish. 3 more come. How many now?"
  },
  "fish-5-3": {
   "zh": "水裡有五條魚，又游來三條，現在有幾條？",
-  "en": "5 fish. 3 more come. How many now?"
+  "en": "There are 5 fish. 3 more come. How many now?"
  },
  "fish-6-2": {
   "zh": "水裡有六條魚，又游來兩條，現在有幾條？",
-  "en": "6 fish. 2 more come. How many now?"
+  "en": "There are 6 fish. 2 more come. How many now?"
  },
  "apples-3-2": {
   "zh": "籃子裡有三顆蘋果，又放進兩顆，現在有幾顆？",
-  "en": "3 apples. Put in 2 more. How many now?"
+  "en": "There are 3 apples. Put in 2 more. How many now?"
  },
  "apples-4-3": {
   "zh": "籃子裡有四顆蘋果，又放進三顆，現在有幾顆？",
-  "en": "4 apples. Put in 3 more. How many now?"
+  "en": "There are 4 apples. Put in 3 more. How many now?"
  },
  "apples-5-3": {
   "zh": "籃子裡有五顆蘋果，又放進三顆，現在有幾顆？",
-  "en": "5 apples. Put in 3 more. How many now?"
+  "en": "There are 5 apples. Put in 3 more. How many now?"
  },
  "apples-6-2": {
   "zh": "籃子裡有六顆蘋果，又放進兩顆，現在有幾顆？",
-  "en": "6 apples. Put in 2 more. How many now?"
+  "en": "There are 6 apples. Put in 2 more. How many now?"
  },
  "cats-3-2": {
   "zh": "家裡有三隻小貓，又來了兩隻，現在有幾隻？",
-  "en": "3 cats. 2 more come. How many now?"
+  "en": "There are 3 cats. 2 more come. How many now?"
  },
  "cats-4-3": {
   "zh": "家裡有四隻小貓，又來了三隻，現在有幾隻？",
-  "en": "4 cats. 3 more come. How many now?"
+  "en": "There are 4 cats. 3 more come. How many now?"
  },
  "cats-5-3": {
   "zh": "家裡有五隻小貓，又來了三隻，現在有幾隻？",
-  "en": "5 cats. 3 more come. How many now?"
+  "en": "There are 5 cats. 3 more come. How many now?"
  },
  "cats-6-2": {
   "zh": "家裡有六隻小貓，又來了兩隻，現在有幾隻？",
-  "en": "6 cats. 2 more come. How many now?"
+  "en": "There are 6 cats. 2 more come. How many now?"
  },
  "candies-5-2": {
   "zh": "盒子裡有五顆糖果，吃掉兩顆，還剩幾顆？",
-  "en": "5 candies. We eat 2. How many are left?"
+  "en": "There are 5 candies. We eat 2. How many are left?"
  },
  "minus-5-2": {
   "zh": "五減二，等於三。",
@@ -365,7 +365,7 @@
  },
  "candies-7-3": {
   "zh": "盒子裡有七顆糖果，吃掉三顆，還剩幾顆？",
-  "en": "7 candies. We eat 3. How many are left?"
+  "en": "There are 7 candies. We eat 3. How many are left?"
  },
  "minus-7-3": {
   "zh": "七減三，等於四。",
@@ -373,7 +373,7 @@
  },
  "candies-8-5": {
   "zh": "盒子裡有八顆糖果，吃掉五顆，還剩幾顆？",
-  "en": "8 candies. We eat 5. How many are left?"
+  "en": "There are 8 candies. We eat 5. How many are left?"
  },
  "minus-8-5": {
   "zh": "八減五，等於三。",
@@ -381,7 +381,7 @@
  },
  "candies-10-4": {
   "zh": "盒子裡有十顆糖果，吃掉四顆，還剩幾顆？",
-  "en": "10 candies. We eat 4. How many are left?"
+  "en": "There are 10 candies. We eat 4. How many are left?"
  },
  "minus-10-4": {
   "zh": "十減四，等於六。",
@@ -389,67 +389,67 @@
  },
  "birds-5-2": {
   "zh": "樹上有五隻小鳥，飛走兩隻，還剩幾隻？",
-  "en": "5 birds. 2 fly away. How many are left?"
+  "en": "There are 5 birds. 2 fly away. How many are left?"
  },
  "birds-7-3": {
   "zh": "樹上有七隻小鳥，飛走三隻，還剩幾隻？",
-  "en": "7 birds. 3 fly away. How many are left?"
+  "en": "There are 7 birds. 3 fly away. How many are left?"
  },
  "birds-8-5": {
   "zh": "樹上有八隻小鳥，飛走五隻，還剩幾隻？",
-  "en": "8 birds. 5 fly away. How many are left?"
+  "en": "There are 8 birds. 5 fly away. How many are left?"
  },
  "birds-10-4": {
   "zh": "樹上有十隻小鳥，飛走四隻，還剩幾隻？",
-  "en": "10 birds. 4 fly away. How many are left?"
+  "en": "There are 10 birds. 4 fly away. How many are left?"
  },
  "balloons-5-2": {
   "zh": "小熊有五個氣球，飛走兩個，還剩幾個？",
-  "en": "5 balloons. 2 fly away. How many are left?"
+  "en": "There are 5 balloons. 2 fly away. How many are left?"
  },
  "balloons-7-3": {
   "zh": "小熊有七個氣球，飛走三個，還剩幾個？",
-  "en": "7 balloons. 3 fly away. How many are left?"
+  "en": "There are 7 balloons. 3 fly away. How many are left?"
  },
  "balloons-8-5": {
   "zh": "小熊有八個氣球，飛走五個，還剩幾個？",
-  "en": "8 balloons. 5 fly away. How many are left?"
+  "en": "There are 8 balloons. 5 fly away. How many are left?"
  },
  "balloons-10-4": {
   "zh": "小熊有十個氣球，飛走四個，還剩幾個？",
-  "en": "10 balloons. 4 fly away. How many are left?"
+  "en": "There are 10 balloons. 4 fly away. How many are left?"
  },
  "cookies-5-2": {
   "zh": "盤子裡有五片餅乾，吃掉兩片，還剩幾片？",
-  "en": "5 cookies. We eat 2. How many are left?"
+  "en": "There are 5 cookies. We eat 2. How many are left?"
  },
  "cookies-7-3": {
   "zh": "盤子裡有七片餅乾，吃掉三片，還剩幾片？",
-  "en": "7 cookies. We eat 3. How many are left?"
+  "en": "There are 7 cookies. We eat 3. How many are left?"
  },
  "cookies-8-5": {
   "zh": "盤子裡有八片餅乾，吃掉五片，還剩幾片？",
-  "en": "8 cookies. We eat 5. How many are left?"
+  "en": "There are 8 cookies. We eat 5. How many are left?"
  },
  "cookies-10-4": {
   "zh": "盤子裡有十片餅乾，吃掉四片，還剩幾片？",
-  "en": "10 cookies. We eat 4. How many are left?"
+  "en": "There are 10 cookies. We eat 4. How many are left?"
  },
  "frogs-5-2": {
   "zh": "池塘邊有五隻青蛙，跳走兩隻，還剩幾隻？",
-  "en": "5 frogs. 2 jump away. How many are left?"
+  "en": "There are 5 frogs. 2 jump away. How many are left?"
  },
  "frogs-7-3": {
   "zh": "池塘邊有七隻青蛙，跳走三隻，還剩幾隻？",
-  "en": "7 frogs. 3 jump away. How many are left?"
+  "en": "There are 7 frogs. 3 jump away. How many are left?"
  },
  "frogs-8-5": {
   "zh": "池塘邊有八隻青蛙，跳走五隻，還剩幾隻？",
-  "en": "8 frogs. 5 jump away. How many are left?"
+  "en": "There are 8 frogs. 5 jump away. How many are left?"
  },
  "frogs-10-4": {
   "zh": "池塘邊有十隻青蛙，跳走四隻，還剩幾隻？",
-  "en": "10 frogs. 4 jump away. How many are left?"
+  "en": "There are 10 frogs. 4 jump away. How many are left?"
  },
  "cat-fish-5-3": {
   "zh": "小貓有五條魚，兔子有三條，小貓多幾條？",

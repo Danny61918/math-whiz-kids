@@ -17,7 +17,7 @@ const REVIEW_MIN_FACTS = 10;
 /** Locked table skills shown after the unlocked ones; the rest collapses into one "more to unlock" row. */
 const LOCKED_TABLE_PREVIEW = 2;
 
-/** A word problem has several steps, so it may take three minutes and still count as mastered. */
+/** Word problems have several steps and spoken levels have to be listened to: three minutes still count as mastered. */
 const WORD_MASTERY_MS = 180_000;
 /** Units need reading and several boxes or steps. */
 const UNIT_MASTERY_MS = 60_000;
@@ -113,7 +113,7 @@ export const MapScreen: React.FC<Props> = ({ onSelect, onBack, onAlbum, onOpenPa
     const renderCard = (skill: Skill, unlocked: boolean) => {
         const isReview = skill.id === REVIEW_SKILL_ID || skill.id === TABLE_REVIEW_SKILL.id;
         const stars = user.stars[skill.id] ?? 0;
-        const mastery: Mastery = (isKinder && !isPlaySkill(skill.id)) || isTableTrackSkill(skill.id) ? getSkillMastery(skill.id, user.facts) : getMastery(user.skills[skill.id], isWordSkill(skill.id) ? WORD_MASTERY_MS : skill.track === 'unit' ? UNIT_MASTERY_MS : undefined);
+        const mastery: Mastery = (isKinder && !isPlaySkill(skill.id)) || isTableTrackSkill(skill.id) ? getSkillMastery(skill.id, user.facts) : getMastery(user.skills[skill.id], isWordSkill(skill.id) || isPlaySkill(skill.id) ? WORD_MASTERY_MS : skill.track === 'unit' ? UNIT_MASTERY_MS : undefined);
         const name = t(skill.nameKey, lang);
         return (
             <SkillCard
