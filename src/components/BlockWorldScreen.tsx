@@ -8,10 +8,13 @@ import { WORLD_SIZE, availableCount, buildOccupancy, fits, rotatedSize, type Pla
 import { t, tp } from '../utils/i18n';
 import { useModal } from '../utils/useModal';
 import { WorldEngine, type EngineCallbacks, type HeldPiece } from '../world3d/engine';
-import { pieceThumbnails } from '../world3d/models';
+import { petThumbnails, pieceThumbnails } from '../world3d/models';
 import { BlockShop } from './BlockShop';
 import { MissionDialog, PhotoDialog } from './IslandDialogs';
+import { PetDialog } from './PetDialog';
 import { TopBar } from './TopBar';
+import { petKinds, type PetId } from '../data/pets';
+import { isAwake, petStage } from '../utils/pets';
 import { dayKey } from '../utils/streak';
 
 interface Props {
@@ -25,7 +28,8 @@ const nextTurn = (r: Rotation) => ((r + 1) % 4) as Rotation;
 
 function loadThumbnails(): Map<string, string> | null {
     try {
-        return pieceThumbnails(blockPieces.map((p) => p.id));
+        petThumbnails(petKinds.map((p) => p.id));
+        return pieceThumbnails(blockPieces.map((p) => p.id)); // one shared map
     } catch {
         return null; // no WebGL
     }
@@ -78,6 +82,8 @@ const Island: React.FC<{ user: UserProfile; thumbs: Map<string, string> } & Prop
     const [walking, setWalking] = useState(false);
     const [night, setNight] = useState(false);
     const [missionsOpen, setMissionsOpen] = useState(false);
+    const [petsOpen, setPetsOpen] = useState(false);
+    const joys = useRef(new Map<PetId, string>()); // shown when the pet dialog closes
     const [photo, setPhoto] = useState<Blob | null>(null);
     const theme = getIslandTheme(user.theme, user.missions.length);
 
@@ -129,6 +135,28 @@ const Island: React.FC<{ user: UserProfile; thumbs: Map<string, string> } & Prop
     const takePhoto = async () => {
         const picture = await engine.current?.photo(tp('photoCaption', lang, { name: user.name, day: dayKey(new Date()) }));
         if (picture) setPhoto(picture);
+    };
+
+    const today = dayKey(new Date());
+    const hungry = user.pets.some((p) => !isAwake(p, today));
+    const newcomer = petKinds.some((k) => k.free && user.missions.includes(k.mission) && !user.pets.some((p) => p.id === k.id));
+
+    const petTapped = (id: PetId) => {
+        const pet = user.pets.find((p) => p.id === id);
+        if (!pet) return;
+        if (!isAwake(pet, dayKey(new Date()))) return setPetsOpen(true);
+        engine.current?.petJoy(id);
+        say(tp('petHappy', lang, { name: pet.name }));
+        audioService.playStar(3);
+    };
+
+    const closePets = () => {
+        setPetsOpen(false);
+        const news = [...joys.current];
+        joys.current.clear();
+        for (const [id] of news) engine.current?.petJoy(id);
+        const last = news.at(-1);
+        if (last) say(last[1], 3000);
     };
 
     const select = (id: number | null) => setSelectedId(id);
@@ -183,7 +211,7 @@ const Island: React.FC<{ user: UserProfile; thumbs: Map<string, string> } & Prop
     };
 
     useEffect(() => {
-        callbacks.current = { onPlace: place, onBlocked: () => say(t('worldFull', lang)), onSelect: select, onWalk: (arrived) => !arrived && say(t('walkBlocked', lang), 2500) };
+        callbacks.current = { onPlace: place, onBlocked: () => say(t('worldFull', lang)), onSelect: select, onWalk: (arrived) => !arrived && say(t('walkBlocked', lang), 2500), onPet: petTapped };
     });
 
     useEffect(() => {
@@ -193,6 +221,7 @@ const Island: React.FC<{ user: UserProfile; thumbs: Map<string, string> } & Prop
             onBlocked: () => callbacks.current?.onBlocked(),
             onSelect: (id) => callbacks.current?.onSelect(id),
             onWalk: (arrived) => callbacks.current?.onWalk(arrived),
+            onPet: (id) => callbacks.current?.onPet(id),
         });
         created.setBlocks(useGameStore.getState().users[user.id]?.world ?? [], false);
         engine.current = created;
@@ -203,6 +232,7 @@ const Island: React.FC<{ user: UserProfile; thumbs: Map<string, string> } & Prop
     }, [user.id]);
 
     useEffect(() => engine.current?.setBlocks(world), [world]);
+    useEffect(() => engine.current?.setPets(user.pets.map((p) => ({ id: p.id, stage: petStage(p.meals), awake: isAwake(p, today) }))), [user.pets, today]);
     useEffect(() => engine.current?.setTheme(theme), [theme]);
     useEffect(() => engine.current?.setNight(night), [night]);
     useEffect(() => engine.current?.setHeld(held), [held]);
@@ -242,7 +272,7 @@ const Island: React.FC<{ user: UserProfile; thumbs: Map<string, string> } & Prop
                 {world.length > 0 && !walking && <button onClick={() => setAskCollect(true)} aria-label={t('collectAll', lang)} className={`${toolBtn} bg-white text-3xl`}>📦</button>}
             </div>
 
-            <div className="absolute left-3 top-1/2 flex -translate-y-1/2 flex-col gap-2 short:top-20 short:translate-y-0 short:flex-row">
+            <div className="absolute left-3 top-[44%] flex -translate-y-1/2 flex-col gap-2 short:top-20 short:translate-y-0 short:flex-row">
                 <button onClick={toggleWalking} className={`${toolBtn} min-w-16 text-sm text-white ${walking ? 'bg-pink-700' : 'bg-green-700'}`}>
                     <span aria-hidden="true" className="text-2xl leading-none">{walking ? '🧱' : '🚶'}</span>{t(walking ? 'buildMode' : 'walkMode', lang)}
                 </button>
@@ -254,6 +284,10 @@ const Island: React.FC<{ user: UserProfile; thumbs: Map<string, string> } & Prop
                     className={`${toolBtn} min-w-16 bg-white text-sm`}
                 >
                     <span aria-hidden="true" className="text-2xl leading-none">🏆</span>{t('missionsShort', lang)}
+                </button>
+                <button onClick={() => setPetsOpen(true)} className={`${toolBtn} relative min-w-16 bg-white text-sm`}>
+                    <span aria-hidden="true" className="text-2xl leading-none">🐾</span>{t('petsButton', lang)}
+                    {(hungry || newcomer) && <span aria-hidden="true" className="absolute -right-2 -top-2 text-xl leading-none">{newcomer ? '🎁' : '🍚'}</span>}
                 </button>
                 <button onClick={() => setNight(!night)} className={`${toolBtn} min-w-16 bg-white text-sm`}>
                     <span aria-hidden="true" className="text-2xl leading-none">{night ? '☀️' : '🌙'}</span>{t(night ? 'nightOff' : 'nightOn', lang)}
@@ -311,6 +345,7 @@ const Island: React.FC<{ user: UserProfile; thumbs: Map<string, string> } & Prop
             </div>}
 
             {missionsOpen && <MissionDialog user={user} onTheme={setTheme} onClose={() => setMissionsOpen(false)} />}
+            {petsOpen && <PetDialog user={user} pictures={thumbs} onClose={closePets} onPractice={onBack} onJoy={(id, message) => joys.current.set(id, message)} />}
             {photo && <PhotoDialog user={user} photo={photo} fileName={`island-${dayKey(new Date())}.png`} onClose={() => setPhoto(null)} />}
             {shopOpen && (
                 <BlockShop

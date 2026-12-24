@@ -35,6 +35,7 @@ Kindergarten mode tracks every one-digit addition/subtraction fact, adapts quest
 ## Building blocks and the 3D island
 Coins buy building pieces (`src/data/blocks.ts`; every piece costs `BLOCK_PRICE`, about one practice session), which are placed on each player's own 3D island. Grid rules live in `src/utils/blockWorld.ts` (pure, tested), models and the three.js scene in `src/world3d/`. three.js is loaded only when the island opens. Plan for the next phases: `docs/roadmap.md`.
 The child can walk around the island (`src/utils/walk.ts`), finish building missions that unlock scenery (`src/data/missions.ts`, `src/data/islands.ts`), switch to night and take a photo.
+Finished missions also let pets move in (`src/data/pets.ts`, `src/utils/pets.ts`, `src/world3d/pets.ts`). One meal a day, paid with coins, keeps a pet awake and growing; without food it only naps, and nothing is ever lost.
 
 ## Grade 4 topics
 - Word problems, one step at a time: `src/data/wordTemplates.ts`, `src/utils/wordProblem.ts`, `WordScreen`.

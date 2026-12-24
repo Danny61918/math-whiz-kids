@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BLOCK_COLORS, getBlockPiece } from '../data/blocks';
+import type { PetId } from '../data/pets';
 
 /** All pieces share one material; colours are baked into the vertices, so every piece is a single mesh. */
 type Part = THREE.BufferGeometry;
@@ -200,6 +201,74 @@ export function buildGlowGeometry(pieceId: string): THREE.BufferGeometry | null 
     return merged;
 }
 
+export function emojiTexture(emoji: string): THREE.CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+        ctx.font = '100px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(emoji, 64, 70);
+    }
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    return map;
+}
+
+/** An ellipsoid, turned around z (ears) when `tilt` is given. */
+const blob = (rx: number, ry: number, rz: number, x: number, y: number, z: number, color: string, tilt = 0): Part =>
+    paint(new THREE.SphereGeometry(1, 20, 16).scale(rx, ry, rz).rotateZ(tilt).translate(x, y, z), color);
+const cone = (r: number, h: number, x: number, y: number, z: number, color: string, tiltX = 0, tiltZ = 0): Part =>
+    paint(new THREE.ConeGeometry(r, h, 18).rotateX(tiltX).rotateZ(tiltZ).translate(x, y, z), color);
+
+const INK = '#1e1b2e';
+const BLUSH = '#fda4af';
+/** Two eyes on the front of the head: round and shiny, or closed. */
+const eyes = (awake: boolean, dx: number, y: number, z: number, r: number): Part[] =>
+    [-dx, dx].flatMap((x) => (awake ? [blob(r, r * 1.2, r * 0.7, x, y, z, INK), blob(r * 0.36, r * 0.36, r * 0.3, x + r * 0.3, y + r * 0.45, z + r * 0.6, '#ffffff')] : [blob(r * 1.25, r * 0.22, r * 0.5, x, y - r * 0.3, z, INK)]));
+
+/** Big heads and small bodies, about 1 cell tall, looking along +z. */
+const petBuilders: Record<PetId, (awake: boolean) => Part[]> = {
+    chick: (awake) => [
+        blob(0.34, 0.31, 0.34, 0, 0.33, -0.02, '#facc15'), blob(0.29, 0.28, 0.28, 0, 0.7, 0.04, '#fde047'), blob(0.2, 0.17, 0.1, 0, 0.3, 0.25, '#fef9c3'),
+        cone(0.075, 0.16, 0, 0.67, 0.37, '#f97316', Math.PI / 2), ...eyes(awake, 0.13, 0.75, 0.27, 0.05), blob(0.05, 0.03, 0.02, -0.2, 0.64, 0.24, BLUSH), blob(0.05, 0.03, 0.02, 0.2, 0.64, 0.24, BLUSH),
+        blob(0.07, 0.18, 0.17, -0.33, 0.36, -0.02, '#eab308', -0.35), blob(0.07, 0.18, 0.17, 0.33, 0.36, -0.02, '#eab308', 0.35), cone(0.12, 0.24, 0, 0.44, -0.36, '#eab308', -2.1),
+        blob(0.03, 0.09, 0.03, 0, 1.02, 0.02, '#eab308'), blob(0.03, 0.08, 0.03, 0.05, 1, 0.02, '#eab308', -0.6), blob(0.03, 0.08, 0.03, -0.05, 1, 0.02, '#eab308', 0.6),
+        blob(0.09, 0.035, 0.13, -0.13, 0.035, 0.08, '#f97316'), blob(0.09, 0.035, 0.13, 0.13, 0.035, 0.08, '#f97316'),
+    ],
+    cat: (awake) => [
+        blob(0.26, 0.25, 0.36, 0, 0.32, -0.12, '#fb923c'), blob(0.17, 0.18, 0.12, 0, 0.28, 0.16, '#fff7ed'), blob(0.34, 0.29, 0.29, 0, 0.7, 0.12, '#fb923c'),
+        blob(0.17, 0.11, 0.1, 0, 0.62, 0.36, '#fff7ed'), blob(0.035, 0.025, 0.025, 0, 0.67, 0.46, '#f472b6'), ...eyes(awake, 0.15, 0.75, 0.37, 0.055),
+        cone(0.12, 0.24, -0.2, 0.98, 0.1, '#fb923c', 0, 0.28), cone(0.12, 0.24, 0.2, 0.98, 0.1, '#fb923c', 0, -0.28), cone(0.065, 0.14, -0.2, 0.96, 0.17, '#fbcfe8', 0, 0.28), cone(0.065, 0.14, 0.2, 0.96, 0.17, '#fbcfe8', 0, -0.28),
+        ...[-0.09, 0, 0.09].map((x) => blob(0.022, 0.09, 0.04, x, 0.95, 0.24, '#c2410c')), ...[-0.1, -0.28].map((z) => blob(0.2, 0.05, 0.035, 0, 0.54, z, '#c2410c')),
+        ...[-0.15, 0.15].flatMap((x) => [blob(0.085, 0.13, 0.1, x, 0.12, 0.12, '#fff7ed'), blob(0.085, 0.13, 0.1, x, 0.12, -0.32, '#fb923c')]),
+        ...[0, 1, 2, 3, 4].map((i) => blob(0.065, 0.075, 0.065, 0.05 * i, 0.36 + i * 0.1, -0.48 - Math.sin(i * 0.8) * 0.06, i === 4 ? '#fff7ed' : '#fb923c')),
+    ],
+    bunny: (awake) => [
+        blob(0.29, 0.29, 0.34, 0, 0.32, -0.08, '#f8fafc'), blob(0.29, 0.27, 0.27, 0, 0.72, 0.1, '#f8fafc'), blob(0.13, 0.09, 0.08, 0, 0.65, 0.33, '#ffffff'),
+        blob(0.035, 0.028, 0.025, 0, 0.7, 0.4, '#f472b6'), ...eyes(awake, 0.14, 0.77, 0.32, 0.052), blob(0.05, 0.03, 0.02, -0.2, 0.67, 0.31, BLUSH), blob(0.05, 0.03, 0.02, 0.2, 0.67, 0.31, BLUSH),
+        ...[-1, 1].flatMap((s) => (awake ? [blob(0.085, 0.3, 0.06, s * 0.14, 1.18, 0.05, '#f8fafc', -s * 0.16), blob(0.045, 0.22, 0.03, s * 0.14, 1.17, 0.1, '#fbcfe8', -s * 0.16)] : [blob(0.085, 0.28, 0.06, s * 0.36, 0.74, 0.02, '#f1f5f9', s * 0.35)])),
+        blob(0.12, 0.12, 0.12, 0, 0.36, -0.43, '#ffffff'), ...[-0.15, 0.15].flatMap((x) => [blob(0.09, 0.06, 0.17, x, 0.06, 0.12, '#e2e8f0'), blob(0.08, 0.13, 0.13, x * 1.4, 0.18, -0.16, '#f1f5f9')]),
+    ],
+};
+
+/** Merged model of an animal. Origin: between the feet. */
+export function buildPetGeometry(id: PetId, awake: boolean): THREE.BufferGeometry {
+    const parts = petBuilders[id](awake);
+    const merged = mergeGeometries(parts);
+    parts.forEach((p) => p.dispose());
+    return merged;
+}
+
+/** The cushion a sleeping animal lies on. */
+export function buildPetBed(): THREE.BufferGeometry {
+    const parts = [blob(0.6, 0.1, 0.6, 0, 0.1, -0.05, '#be185d'), blob(0.48, 0.08, 0.48, 0, 0.15, -0.05, '#fbcfe8')];
+    const merged = mergeGeometries(parts);
+    parts.forEach((p) => p.dispose());
+    return merged;
+}
+
 /** The child's avatar on a small body. Origin: between the feet; about 1.7 cells tall. */
 export function buildFigure(avatar: string, color: string): THREE.Group {
     const group = new THREE.Group();
@@ -213,17 +282,7 @@ export function buildFigure(avatar: string, color: string): THREE.Group {
     body.castShadow = true;
     group.add(body);
 
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 128;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-        ctx.font = '100px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(avatar, 64, 70);
-    }
-    const map = new THREE.CanvasTexture(canvas);
-    map.colorSpace = THREE.SRGBColorSpace;
+    const map = emojiTexture(avatar);
     const head = (options: THREE.SpriteMaterialParameters) => {
         const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, ...options }));
         sprite.scale.setScalar(1.05);
@@ -249,9 +308,15 @@ export function addLights(scene: THREE.Scene): THREE.DirectionalLight {
 
 const thumbs = new Map<string, string>();
 
-/** Pictures of the real models for the tray and the shop. Rendered once per page load. */
-export function pieceThumbnails(pieceIds: string[]): Map<string, string> {
-    const missing = pieceIds.filter((id) => !thumbs.has(id));
+interface Sitter {
+    key: string;
+    geometry: () => THREE.BufferGeometry;
+    size: [number, number, number];
+}
+
+/** Pictures of real models, rendered once per page load. */
+function portraits(sitters: Sitter[], from: [number, number, number]): Map<string, string> {
+    const missing = sitters.filter((s) => !thumbs.has(s.key));
     if (missing.length === 0) return thumbs;
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
     renderer.setSize(192, 192, false);
@@ -259,20 +324,17 @@ export function pieceThumbnails(pieceIds: string[]): Map<string, string> {
     addLights(scene).position.set(3, 7, 5);
     const material = createPieceMaterial();
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
-    for (const id of missing) {
-        const piece = getBlockPiece(id);
-        if (!piece) continue;
-        const mesh = new THREE.Mesh(buildPieceGeometry(id, piece.color), material);
+    for (const { key, geometry, size } of missing) {
+        const mesh = new THREE.Mesh(geometry(), material);
         scene.add(mesh);
-        const [w, h, d] = piece.size;
-        const reach = Math.hypot(w, h, d) * 0.5;
+        const reach = Math.hypot(...size) * 0.5;
         camera.left = camera.bottom = -reach;
         camera.right = camera.top = reach;
-        camera.position.set(12, 10 + h / 2, 18);
-        camera.lookAt(0, h / 2, 0);
+        camera.position.set(from[0], from[1] + size[1] / 2, from[2]);
+        camera.lookAt(0, size[1] / 2, 0);
         camera.updateProjectionMatrix();
         renderer.render(scene, camera);
-        thumbs.set(id, renderer.domElement.toDataURL('image/png'));
+        thumbs.set(key, renderer.domElement.toDataURL('image/png'));
         scene.remove(mesh);
         mesh.geometry.dispose();
     }
@@ -280,4 +342,20 @@ export function pieceThumbnails(pieceIds: string[]): Map<string, string> {
     renderer.dispose();
     renderer.forceContextLoss();
     return thumbs;
+}
+
+/** Pictures for the tray and the shop. */
+export function pieceThumbnails(pieceIds: string[]): Map<string, string> {
+    const sitters = pieceIds.flatMap((id): Sitter[] => {
+        const piece = getBlockPiece(id);
+        return piece ? [{ key: id, geometry: () => buildPieceGeometry(id, piece.color), size: piece.size }] : [];
+    });
+    return portraits(sitters, [12, 10, 18]);
+}
+
+export const petPicture = (id: PetId, awake: boolean): string => `pet:${id}:${awake ? 'awake' : 'asleep'}`;
+/** Pictures of the animals, awake and asleep, under the keys of `petPicture`. */
+export function petThumbnails(ids: PetId[]): Map<string, string> {
+    const sitters = ids.flatMap((id) => [true, false].map((awake): Sitter => ({ key: petPicture(id, awake), geometry: () => buildPetGeometry(id, awake), size: [0.8, id === 'bunny' ? 1.4 : 1.1, 0.7] })));
+    return portraits(sitters, [7, 4, 18]);
 }

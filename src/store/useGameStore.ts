@@ -17,6 +17,8 @@ import type { Rng } from '../utils/mathEngine';
 import { BLOCK_PRICE, STARTER_BLOCKS, getBlockPiece } from '../data/blocks';
 import { MISTAKE_LIMIT, type Mistake, type MistakeOutcome } from '../utils/mistakes';
 import type { StepRecent, WordStep } from '../utils/wordProblem';
+import { MEAL_PRICE, getPetKind, petPrice, type PetId } from '../data/pets';
+import { cleanPetName, isAwake, petStage, type Pet } from '../utils/pets';
 import { cleanWorld, type PlacedBlock } from '../utils/blockWorld';
 
 export type { Language, UserMode, StreakState, FactStats };
@@ -55,6 +57,7 @@ export interface UserProfile {
     history: Record<string, DayStats>; // answers per day
     theme: string; // island scenery
     missions: string[]; // finished building missions
+    pets: Pet[]; // animals living on the island
 }
 
 export interface DayStats {
@@ -133,6 +136,11 @@ interface GameState {
     buyBlock: (pieceId: string) => boolean;
     /** Replaces the island. Blocks that overlap, leave the island or are not owned are dropped. */
     setWorld: (world: PlacedBlock[]) => void;
+    /** Takes in an animal whose mission is finished; the first meal is included. False when it is not possible. */
+    adoptPet: (id: PetId, name: string, now?: Date) => boolean;
+    /** One meal a day. 'grew' when it got bigger; false when it already ate or there are not enough coins. */
+    feedPet: (id: PetId, now?: Date) => 'fed' | 'grew' | false;
+    renamePet: (id: PetId, name: string) => void;
 }
 
 type PersistedState = Pick<GameState, 'users' | 'currentUserId'>;
@@ -157,9 +165,10 @@ const EMPTY_PROGRESS = {
     history: {},
     theme: 'meadow',
     missions: [],
+    pets: [],
 } satisfies Pick<
     UserProfile,
-    'skills' | 'stars' | 'cards' | 'tickets' | 'pity' | 'streak' | 'dailyBonusDay' | 'totalSessions' | 'facts' | 'chartClaims' | 'blitzBest' | 'blitzBestDay' | 'blocks' | 'world' | 'mistakes' | 'wordSteps' | 'history' | 'theme' | 'missions'
+    'skills' | 'stars' | 'cards' | 'tickets' | 'pity' | 'streak' | 'dailyBonusDay' | 'totalSessions' | 'facts' | 'chartClaims' | 'blitzBest' | 'blitzBestDay' | 'blocks' | 'world' | 'mistakes' | 'wordSteps' | 'history' | 'theme' | 'missions' | 'pets'
 >;
 
 const RECENT_LIMIT = 10;
@@ -394,6 +403,39 @@ export const useGameStore = create<GameState>()(
 
             setWorld: (world) => {
                 updateCurrentUser(set, (user) => ({ ...user, world: cleanWorld(world, user.blocks) }));
+            },
+
+            adoptPet: (id, name, now = new Date()) => {
+                let adopted = false;
+                updateCurrentUser(set, (user) => {
+                    const kind = getPetKind(id);
+                    if (!kind || !user.missions.includes(kind.mission) || user.pets.some((p) => p.id === id)) return user;
+                    const price = petPrice(kind, user.mode);
+                    if (user.coins < price) return user;
+                    adopted = true;
+                    const pet: Pet = { id, name: cleanPetName(name) || (user.language === 'en' ? kind.nameEn : kind.nameZh), meals: 1, lastMeal: dayKey(now) };
+                    return { ...user, coins: user.coins - price, pets: [...user.pets, pet] };
+                });
+                return adopted;
+            },
+
+            feedPet: (id, now = new Date()) => {
+                let result: 'fed' | 'grew' | false = false;
+                updateCurrentUser(set, (user) => {
+                    const today = dayKey(now);
+                    const pet = user.pets.find((p) => p.id === id);
+                    const price = MEAL_PRICE[user.mode];
+                    if (!pet || isAwake(pet, today) || user.coins < price) return user;
+                    const fed: Pet = { ...pet, meals: pet.meals + 1, lastMeal: today };
+                    result = petStage(fed.meals) > petStage(pet.meals) ? 'grew' : 'fed';
+                    return { ...user, coins: user.coins - price, pets: user.pets.map((p) => (p.id === id ? fed : p)) };
+                });
+                return result;
+            },
+
+            renamePet: (id, name) => {
+                const clean = cleanPetName(name);
+                if (clean) updateCurrentUser(set, (user) => ({ ...user, pets: user.pets.map((p) => (p.id === id ? { ...p, name: clean } : p)) }));
             },
         }),
         {

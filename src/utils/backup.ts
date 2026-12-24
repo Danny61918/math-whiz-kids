@@ -2,6 +2,7 @@ import { SAVE_VERSION, migrateSave } from '../store/migration';
 import type { UserProfile } from '../store/useGameStore';
 import { cleanOwned, cleanWorld } from './blockWorld';
 import { MISTAKE_KINDS } from './mistakes';
+import { cleanPets } from './pets';
 
 const APP = 'math-whiz-kids';
 /** Where the progress from before the last import is kept, so an import can be taken back. */
@@ -44,7 +45,8 @@ function isUser(u: unknown): u is UserProfile {
         Array.isArray(u.mistakes) && u.mistakes.every(isMistake) &&
         everyValue(u.wordSteps, (s) => everyValue(s, isResults)) &&
         everyValue(u.history, (d) => isRecord(d) && isCount(d.answered) && isCount(d.correct)) &&
-        isText(u.theme) && Array.isArray(u.missions) && u.missions.every(isText)
+        isText(u.theme) && Array.isArray(u.missions) && u.missions.every(isText) &&
+        Array.isArray(u.pets)
     );
 }
 
@@ -62,7 +64,7 @@ export function readBackup(text: string): BackupResult {
         for (const [id, user] of entries) {
             if (!isUser(user) || user.id !== id) return bad;
             const blocks = cleanOwned(user.blocks);
-            users[id] = { ...user, blocks, world: cleanWorld(user.world, blocks) };
+            users[id] = { ...user, blocks, world: cleanWorld(user.world, blocks), pets: cleanPets(user.pets) };
         }
         if (entries.length === 0) return bad;
         const current = state.currentUserId;

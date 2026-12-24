@@ -4,6 +4,8 @@ import { NIGHT_SKY, islandThemes, type IslandTheme } from '../data/islands';
 import { buildWalkMap, feetHeight, findPath, standingSpot, startSpot, type WalkMap } from '../utils/walk';
 import { WORLD_SIZE, buildOccupancy, fits, landingSpot, raycastWorld, rotatedSize, type CellHit, type Occupancy, type PlacedBlock, type Rotation, type Vec3 } from '../utils/blockWorld';
 import { addLights, buildFigure, buildGlowGeometry, buildPieceGeometry, createPieceMaterial } from './models';
+import { PetPack, type IslandPet } from './pets';
+import type { PetId } from '../data/pets';
 
 /** The piece in the player's hand. */
 export interface HeldPiece {
@@ -20,6 +22,7 @@ export interface EngineCallbacks {
     onSelect: (id: number | null) => void;
     /** Walking: false when the figure had to stop somewhere else than asked. */
     onWalk: (arrived: boolean) => void;
+    onPet: (id: PetId) => void;
 }
 
 const TAP_SLOP = 10; // px; a finger that moved further is turning the camera
@@ -87,6 +90,8 @@ export class WorldEngine {
     private zoomed = false;
     private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    private readonly pets: PetPack;
+
     constructor(container: HTMLElement, callbacks: EngineCallbacks) {
         this.container = container;
         this.callbacks = callbacks;
@@ -111,6 +116,7 @@ export class WorldEngine {
         this.root.position.set(-HALF, 0, -HALF);
         this.scene.add(this.root);
         this.buildIsland();
+        this.pets = new PetPack(this.root, this.material, this.calm, () => this.invalidate());
 
         this.ghostMaterial = createPieceMaterial();
         this.ghostMaterial.transparent = true;
@@ -158,10 +164,20 @@ export class WorldEngine {
             if (animate && !this.calm) this.pops.set(b.id, performance.now());
         }
         this.blocks = blocks;
+        this.pets.setMap(buildWalkMap(blocks, this.walking));
         this.placeLamps();
         this.rest = null; // just placed: do not cover it with another preview
         this.refresh();
         this.showGhost(null);
+    }
+
+    setPets(pets: IslandPet[]): void {
+        this.pets.setPets(pets);
+    }
+
+    /** Jumps and a heart. */
+    petJoy(id: PetId): void {
+        this.pets.joy(id);
     }
 
     setHeld(held: HeldPiece | null): void {
@@ -225,6 +241,8 @@ export class WorldEngine {
         this.spot = spot;
         this.path = [];
         this.showDoors(true);
+        this.pets.setMap(this.walkMap);
+        this.pets.follow(spot);
         this.refresh();
         this.putFigure(spot[0], feetHeight(this.walkMap, spot), spot[2]);
         this.distance = this.walkDistance();
@@ -240,6 +258,8 @@ export class WorldEngine {
         this.path = [];
         if (this.figure) this.figure.visible = false;
         this.showDoors(false);
+        this.pets.setMap(buildWalkMap(this.blocks, false));
+        this.pets.follow(null);
         this.refresh();
         this.resetView();
     }
@@ -309,6 +329,7 @@ export class WorldEngine {
         cancelAnimationFrame(this.frame);
         this.abort.abort();
         this.observer.disconnect();
+        this.pets.dispose();
         this.ghost.geometry = new THREE.BufferGeometry();
         this.geometries.forEach((g) => g.dispose());
         this.glowGeometries.forEach((g) => g?.dispose());
@@ -402,6 +423,7 @@ export class WorldEngine {
             this.stepStart = performance.now();
         }
         this.following = true;
+        this.pets.follow(path[path.length - 1]);
         this.callbacks.onWalk(arrived);
         this.invalidate();
     }
@@ -523,7 +545,8 @@ export class WorldEngine {
             }
             if (k >= 1) this.pops.delete(id);
         }
-        const moving = this.walking && this.walkFrame(now);
+        const walking = this.walking && this.walkFrame(now);
+        const moving = this.pets.frame(now) || walking;
         const sin = Math.sin(this.phi);
         this.camera.position.set(
             this.target.x + this.distance * sin * Math.sin(this.theta),
@@ -535,15 +558,28 @@ export class WorldEngine {
         if (this.pops.size > 0 || moving) this.invalidate();
     };
 
-    private pick(x: number, y: number): CellHit | null {
+    private ray(x: number, y: number): THREE.Ray {
         const rect = this.renderer.domElement.getBoundingClientRect();
         const ndc = new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, 1 - ((y - rect.top) / rect.height) * 2);
         const ray = new THREE.Raycaster();
         this.camera.updateMatrixWorld();
         ray.setFromCamera(ndc, this.camera);
-        const o = ray.ray.origin;
-        const d = ray.ray.direction;
+        return ray.ray;
+    }
+
+    private pick(x: number, y: number): CellHit | null {
+        const { origin: o, direction: d } = this.ray(x, y);
         return raycastWorld([o.x + HALF, o.y, o.z + HALF], [d.x, d.y, d.z], this.occupancy);
+    }
+
+    /** The animal under the finger, unless a block stands in front of it. */
+    private petAt(x: number, y: number): PetId | null {
+        const ray = this.ray(x, y);
+        const pet = this.pets.hit(ray);
+        const block = pet && this.pick(x, y);
+        if (!pet || !block) return pet?.id ?? null;
+        const [bx, by, bz] = block.point;
+        return ray.origin.distanceTo(new THREE.Vector3(bx - HALF, by, bz - HALF)) > pet.distance - 0.8 ? pet.id : null;
     }
 
     private spotAt(x: number, y: number): Vec3 | null {
@@ -622,6 +658,8 @@ export class WorldEngine {
         this.tap = null;
         this.showGhost(null);
         if (!tapped) return;
+        const pet = this.held ? null : this.petAt(e.clientX, e.clientY);
+        if (pet) return this.callbacks.onPet(pet);
         if (this.walking) {
             const hit = this.pick(e.clientX, e.clientY);
             if (hit) this.walkTo(hit);

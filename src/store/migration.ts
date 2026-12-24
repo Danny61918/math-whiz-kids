@@ -8,7 +8,7 @@ import { STARTER_BLOCKS } from '../data/blocks';
 
 type V4Keys = 'facts' | 'chartClaims' | 'blitzBest' | 'blitzBestDay';
 type V5Keys = 'blocks' | 'world';
-type UserProfileV5 = Omit<UserProfile, 'mistakes' | 'wordSteps' | 'history' | 'theme' | 'missions'>;
+type UserProfileV5 = Omit<UserProfile, 'mistakes' | 'wordSteps' | 'history' | 'theme' | 'missions' | 'pets'>;
 type UserProfileV4 = Omit<UserProfileV5, V5Keys>;
 type UserProfileV3 = Omit<UserProfileV4, V4Keys>;
 type V3Keys = 'stars' | 'cards' | 'tickets' | 'pity' | 'streak' | 'dailyBonusDay' | 'totalSessions';
@@ -248,7 +248,10 @@ export const migrateV5ToV6 = (persisted: unknown): unknown => addFields(persiste
 /** v6 -> v7: word-problem steps, daily history, island theme and building missions. */
 export const migrateV6ToV7 = (persisted: unknown): unknown => addFields(persisted, () => ({ wordSteps: {}, history: {}, theme: 'meadow', missions: [] }));
 
-export const SAVE_VERSION = 7;
+/** v7 -> v8: animals on the island. */
+export const migrateV7ToV8 = (persisted: unknown): unknown => addFields(persisted, () => ({ pets: [] }));
+
+export const SAVE_VERSION = 8;
 
 /** Brings a save of any older version up to date. */
 export function migrateSave(persisted: unknown, version: number): unknown {
@@ -259,5 +262,6 @@ export function migrateSave(persisted: unknown, version: number): unknown {
     if (version < 5) state = migrateV4ToV5(state);
     if (version < 6) state = migrateV5ToV6(state);
     if (version < 7) state = migrateV6ToV7(state);
+    if (version < 8) state = migrateV7ToV8(state);
     return state;
 }

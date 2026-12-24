@@ -105,7 +105,7 @@ describe('migrateV6ToV7', () => {
             },
             currentUserId: 'g',
         };
-        const fresh = { blocks: STARTER_BLOCKS, world: [], mistakes: [], ...added };
+        const fresh = { blocks: STARTER_BLOCKS, world: [], mistakes: [], ...added, pets: [] };
         expect(migrateSave(structuredClone(v4), 4)).toEqual({ users: { k: { ...v4.users.k, ...fresh }, g: { ...v4.users.g, ...fresh } }, currentUserId: 'g' });
     });
 });

@@ -18,7 +18,8 @@ export interface WalkMap {
 const key = (x: number, y: number, z: number) => (y * WORLD_SIZE + z) * WORLD_SIZE + x;
 const inside = (x: number, z: number) => x >= 0 && z >= 0 && x < WORLD_SIZE && z < WORLD_SIZE;
 
-export function buildWalkMap(blocks: PlacedBlock[]): WalkMap {
+/** With `doorsOpen` false a door is a wall, for the animals while the child is building. */
+export function buildWalkMap(blocks: PlacedBlock[], doorsOpen = true): WalkMap {
     const cells = new Map<number, Cell>();
     for (const b of blocks) {
         const piece = getBlockPiece(b.piece);
@@ -27,7 +28,7 @@ export function buildWalkMap(blocks: PlacedBlock[]): WalkMap {
         pieceCells(piece, b.r).forEach(([x, y, z], i) => {
             // The ramp rises along its own x axis: the low half shows its surface far below the cell top.
             const dip = piece.id === 'slope' ? (unturned[i][0] === 0 ? 0.72 : 0.24) : 0;
-            cells.set(key(b.x + x, b.y + y, b.z + z), { piece: piece.id, dip });
+            cells.set(key(b.x + x, b.y + y, b.z + z), { piece: piece.id === 'door' && !doorsOpen ? 'shut' : piece.id, dip });
         });
     }
     return { cells };
