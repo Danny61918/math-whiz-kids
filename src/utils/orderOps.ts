@@ -45,6 +45,15 @@ type Make = (r: Rng) => Token[];
 
 /** a × b, or the same turned into a division with a whole result. */
 const FORMS: Record<string, Make[]> = {
+    // Only + − or only × ÷, so the one rule is: from left to right.
+    g_o5: [
+        (r) => { const b = int(r, 15, 60); return [b + int(r, 10, 50), '−', b, '+', int(r, 11, 49)]; },
+        (r) => { const b = int(r, 12, 40); const c = int(r, 12, 40); return [b + c + int(r, 15, 90), '−', b, '−', c]; },
+        (r) => { const a = int(r, 20, 80); const b = int(r, 20, 80); return [a, '+', b, '−', int(r, 11, a + b - 10)]; },
+        (r) => { const b = int(r, 3, 9); return [b * int(r, 4, 15), '÷', b, '×', int(r, 2, 9)]; },
+        (r) => { const b = int(r, 2, 6); const c = int(r, 2, 6); return [b * c * int(r, 3, 12), '÷', b, '÷', c]; },
+        (r) => { const c = int(r, 2, 6); return [c * int(r, 2, 8), '×', int(r, 3, 9), '÷', c]; },
+    ],
     g_o1: [
         (r) => [int(r, 12, 80), '+', int(r, 6, 24), '×', int(r, 3, 9)],
         (r) => { const b = int(r, 6, 18); const c = int(r, 3, 8); return [b * c + int(r, 15, 90), '−', b, '×', c]; },
@@ -75,7 +84,7 @@ export const ORDER_COUNT = 6;
 
 /** One of each form, in random order. */
 export function buildOrderSession(skillId: string, rng: Rng): Token[][] {
-    const forms = [...(FORMS[skillId] ?? FORMS.g_o1)];
+    const forms = [...FORMS[skillId]];
     for (let i = forms.length - 1; i > 0; i--) {
         const j = Math.floor(rng() * (i + 1));
         [forms[i], forms[j]] = [forms[j], forms[i]];

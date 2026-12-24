@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { isOrderSkill, unitGroups, unitSkills } from '../data/skills';
+import { t } from './i18n';
+import { bookLabel } from './skillName';
 import { boxCount, buildUnitSession, checkBoxes, unitCount, type UnitPart } from './units';
 
-const SKILLS = ['g_o4', 'g_u1', 'g_u2', 'g_u3', 'g_u4', 'g_dc1', 'g_dc2', 'g_dc3', 'g_dc4', 'g_f1', 'g_f2', 'g_f3', 'g_f4'];
+const SKILLS = unitSkills.map((s) => s.id).filter((id) => !isOrderSkill(id));
+const LINES = ['g_dc5', 'g_f5'];
 function seeded(seed: number) {
     let s = seed;
     return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
@@ -71,7 +75,60 @@ describe.each(SKILLS)('%s', (id) => {
             }
             if (id === 'g_dc2' && p.line === '') expect(Number(p.right)).toBe(Math.max(...(p.options ?? []).map(Number)));
         }
-        if (id !== 'g_dc1') expect(checked).toBeGreaterThan(100);
+        if (id !== 'g_dc1' && !LINES.includes(id)) expect(checked).toBeGreaterThan(100);
+    });
+});
+
+describe.each(LINES)('%s', (id) => {
+    it('the arrow or letter is where the number belongs', () => {
+        for (const p of allParts(id)) {
+            const v = p.visual;
+            if (v?.kind !== 'line') throw new Error('no number line');
+            const [from, to] = [Number(v.labels[0]), Number(v.labels.at(-1))];
+            expect(v.labels).toHaveLength(v.ticks / v.every + 1);
+            const at = (tick: number) => from + ((to - from) * tick) / v.ticks;
+            if (p.options) {
+                expect(v.marks.map((m) => m.name)).toEqual(['A', 'B', 'C']);
+                for (const m of v.marks) expect(Math.abs(at(m.at) - side(p.line)) < 1e-9, `${p.line} ${m.name}`).toBe(m.name === p.right);
+            } else {
+                expect(v.marks).toHaveLength(1);
+                expect(at(v.marks[0].at)).toBeCloseTo(side(p.anyForm ? fill(p) : String(p.answers?.[0])), 9);
+            }
+        }
+    });
+});
+
+describe('time between two clocks', () => {
+    const minutes = (text: string): number[] => {
+        const zh = [...text.matchAll(/(上午|中午|下午) (\d+) 時(?: (\d+) 分)?/g)].map((m) => ((Number(m[2]) % 12) + (m[1] === '上午' ? 0 : 12)) * 60 + Number(m[3] ?? 0));
+        const en = [...text.matchAll(/(\d+):(\d+) (am|pm)/g)].map((m) => ((Number(m[1]) % 12) + (m[3] === 'pm' ? 12 : 0)) * 60 + Number(m[2]));
+        return [...zh, ...en];
+    };
+    it('matches the two times', () => {
+        const clocks = allParts('g_u5').filter((p) => /經過多久|How long/.test(p.ask));
+        expect(clocks.length).toBeGreaterThan(100);
+        for (const p of clocks) {
+            const [a, b] = minutes(p.ask);
+            const [h, m] = p.answers ?? [];
+            expect(b - a, p.ask).toBe(h * 60 + m);
+            expect(m).toBeLessThan(60);
+        }
+    });
+});
+
+describe('textbook labels', () => {
+    it('every topic has one and the order follows the book inside each group', () => {
+        for (const g of unitGroups) {
+            expect(g.skills.map((s) => s.order)).toEqual(g.skills.map((_, i) => i + 1));
+            const units = g.skills.map((s) => s.book).filter((b) => b?.startsWith('4')).map((b) => (b?.[1] === 'B' ? 100 : 0) + Number(b?.slice(3)));
+            expect(units).toEqual([...units].sort((a, b) => a - b));
+            for (const s of g.skills) {
+                expect(s.book, s.id).toBeDefined();
+                expect(t(s.nameKey, 'zh-TW')).not.toBe(s.nameKey);
+            }
+        }
+        expect(bookLabel('4A-9', 'zh-TW')).toBe('四上第 9 單元');
+        expect(bookLabel('4B-3', 'en')).toBe('Term 2, unit 3');
     });
 });
 

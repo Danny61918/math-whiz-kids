@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { REVIEW_SKILL_ID, SPOT_SKILL, TABLE_REVIEW_SKILL, skillsForMode, skillsForTrack, specialSkills, wordSkills, isWordSkill, unitGroups, type Skill } from '../data/skills';
 import { useCurrentUser } from '../store/useGameStore';
 import { getMastery, getSkillMastery, recommendedSkillId, type Mastery } from '../utils/mastery';
-import { nameParts } from '../utils/skillName';
+import { bookLabel, nameParts } from '../utils/skillName';
 import { SkillCard } from './SkillCard';
 import { StatChip } from './StatChip';
 import { TopBar } from './TopBar';
@@ -121,6 +121,7 @@ export const MapScreen: React.FC<Props> = ({ onSelect, onBack, onAlbum, onOpenPa
                 stars={isReview ? null : stars}
                 mastery={mastery}
                 shaking={shakingId === skill.id}
+                book={skill.book && bookLabel(skill.book, lang)}
                 hint={!isKinder && showTablesHint(skill.id, user.stars) ? t('tablesHint', lang) : undefined}
                 onClick={() => (!unlocked ? tapLocked(skill.id) : skill.id === SPOT_SKILL.id ? onSpot() : onSelect(skill.id))}
             />

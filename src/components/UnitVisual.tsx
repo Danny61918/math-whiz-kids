@@ -59,11 +59,30 @@ const Bars: React.FC<{ rows: { num: number; den: number }[] }> = ({ rows }) => {
     );
 };
 
-/** Picture for a question: conversion step, hundred square, pies, fraction bars or numbers lined up by the point. */
+const TICK = '#94a3b8';
+const NumberLine: React.FC<{ visual: Extract<Visual, { kind: 'line' }> }> = ({ visual: { ticks, every, labels, marks } }) => {
+    const x = (i: number) => 22 + (i * 276) / ticks;
+    return (
+        <svg viewBox="0 0 320 84" className="h-full max-h-[clamp(68px,10.6dvh,110px)] w-full" aria-hidden="true">
+            <path d="M6 48H312M306 42L313 48L306 54" stroke={INK} strokeWidth={2.5} fill="none" />
+            {Array.from({ length: ticks + 1 }, (_, i) => <path key={i} d={i % every === 0 ? `M${x(i)} 38V58` : `M${x(i)} 42V54`} stroke={i % every === 0 ? INK : TICK} strokeWidth={i % every === 0 ? 3 : 2} />)}
+            {labels.map((label, i) => <text key={i} x={x(i * every)} y={77} textAnchor="middle" fontSize={19} fontWeight={900} fill={INK}>{label}</text>)}
+            {marks.map((m) => (
+                <g key={m.at} fill="#be185d">
+                    <path d={`M${x(m.at)} 38l-6 -10h12z`} />
+                    {m.name ? <text x={x(m.at)} y={24} textAnchor="middle" fontSize={19} fontWeight={900}>{m.name}</text> : <path d={`M${x(m.at) - 2} 10h4v19h-4z`} />}
+                </g>
+            ))}
+        </svg>
+    );
+};
+
+/** Picture for a question: number line, conversion step, hundred square, pies, fraction bars or numbers lined up by the point. */
 export const UnitVisual: React.FC<{ visual: Visual }> = ({ visual }) => {
     if (visual.kind === 'grid') return <Grid hundredths={visual.hundredths} />;
     if (visual.kind === 'pies') return <Pies num={visual.num} den={visual.den} />;
     if (visual.kind === 'bars') return <Bars rows={visual.rows} />;
+    if (visual.kind === 'line') return <NumberLine visual={visual} />;
     if (visual.kind === 'column')
         return (
             <div className="mx-auto w-fit font-mono text-xl font-black leading-tight text-amber-950">

@@ -10,7 +10,9 @@ export type Visual =
     | { kind: 'grid'; hundredths: number }
     | { kind: 'pies'; num: number; den: number }
     | { kind: 'bars'; rows: { num: number; den: number }[] }
-    | { kind: 'column'; rows: string[]; op: string };
+    | { kind: 'column'; rows: string[]; op: string }
+    /** Number line with `ticks` equal steps; a label at every `every`-th tick; arrows at tick positions, named when there are several. */
+    | { kind: 'line'; ticks: number; every: number; labels: string[]; marks: { at: number; name?: string }[] };
 
 export interface UnitPart {
     ask: string;
@@ -107,10 +109,13 @@ function conversions(pairs: Pair[]): Maker[] {
     ];
 }
 
-const COMPOUND = [LENGTH[1], LENGTH[0], MASS[0], MASS[1], TIME[1], TIME[2]];
-const compoundSums: Maker[] = [
+const KM_CM: Pair = { zh: ['公里', '公分'], en: ['km', 'cm'], factor: 100000 };
+/** km and cm: whole kilometres only, both ways. */
+const [toCm, , , toKm] = conversions([KM_CM]);
+
+const compoundSums = (pairs: Pair[]): Maker[] => [
     (r, zh) => {
-        const p = pick(r, COMPOUND);
+        const p = pick(r, pairs);
         const [B, S] = zh ? p.zh : p.en;
         const f = p.factor;
         const b1 = int(r, Math.ceil(f * 0.4), f - 1);
@@ -123,7 +128,7 @@ const compoundSums: Maker[] = [
         });
     },
     (r, zh) => {
-        const p = pick(r, COMPOUND);
+        const p = pick(r, pairs);
         const [B, S] = zh ? p.zh : p.en;
         const f = p.factor;
         const b1 = int(r, 1, Math.floor(f * 0.6));
@@ -136,6 +141,26 @@ const compoundSums: Maker[] = [
         });
     },
 ];
+
+/** From a time in the morning to a later one the same day, often across noon. */
+const elapsed: Maker = (r, zh) => {
+    const from = int(r, 7, 11) * 60 + 5 * int(r, 2, 11);
+    const minutes = 60 * int(r, 1, 7) + 5 * int(r, 1, 11);
+    const to = from + minutes;
+    const clock = (m: number) => {
+        const [h, min] = [Math.floor(m / 60), m % 60];
+        const h12 = h > 12 ? h - 12 : h;
+        const pad = String(min).padStart(2, '0');
+        return zh ? `${h < 12 ? '上午' : h === 12 ? '中午' : '下午'} ${h12} 時${min ? ` ${min} 分` : ''}` : `${h12}:${pad} ${h < 12 ? 'am' : 'pm'}`;
+    };
+    const day = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+    const [h, min] = [Math.floor(minutes / 60), minutes % 60];
+    return one({
+        ask: zh ? `從${clock(from)}到${clock(to)}，經過多久？` : `How long is it from ${clock(from)} to ${clock(to)}?`, line: zh ? '[0] 小時 [1] 分鐘' : '[0] h [1] min', answers: [h, min],
+        hint: zh ? `換成 24 小時制再減：${day(to)} − ${day(from)}。分不夠減，拿 1 小時換 60 分` : `Use the 24-hour clock: ${day(to)} − ${day(from)}. Not enough minutes? Change 1 h into 60 min`,
+        explain: zh ? `${day(from)} 到 ${day(to)} 是 ${h} 小時 ${min} 分鐘` : `${day(from)} to ${day(to)} is ${h} h ${min} min`,
+    });
+};
 
 // ---------- decimals (calculated in hundredths, so nothing is ever rounded) ----------
 
@@ -204,6 +229,48 @@ const decimalTimes: Maker[] = [1, 10].map((unit): Maker => (r, zh) => {
     return one({ ask: zh ? '算出答案' : 'Work it out', line: `${shown} × ${n} = [0]`, answers: [(h * n) / 100], decimal: true, hint: zh ? `先算 ${digits} × ${n}，再點上小數點（${places} 位小數）` : `Do ${digits} × ${n} first, then put the point back (${places} ${places === 1 ? 'place' : 'places'})`, explain: `${digits} × ${n} = ${digits * n} → ${dec(h * n)}` });
 });
 
+const tenDecimalTimes: Maker = (r, zh) => {
+    const [tenths, n] = [notTen(r, 12, 89), notTen(r, 11, 39)];
+    return one({ ask: zh ? '用紙筆算直式，再填答案' : 'Work it out on paper, then type the answer', line: `${dec(tenths * 10)} × ${n} = [0]`, answers: [(tenths * n) / 10], decimal: true, hint: zh ? `先算 ${tenths} × ${n}，再點上小數點（1 位小數）` : `Do ${tenths} × ${n} first, then put the point back (1 place)`, explain: `${tenths} × ${n} = ${tenths * n} → ${dec(tenths * n * 10)}` });
+};
+
+// ---------- number lines ----------
+
+const NAMES = ['A', 'B', 'C'];
+/** The right tick and two others, named from left to right. */
+function threeTicks(r: Rng, right: number, ticks: number): { at: number; name: string }[] {
+    const free = mix(r, Array.from({ length: ticks - 1 }, (_, i) => i + 1).filter((i) => i !== right));
+    const apart = (list: number[]) => free.filter((i) => list.every((k) => Math.abs(i - k) > 1)); // room for the letters
+    const second = apart([right])[0];
+    const third = apart([right, second])[0] ?? free.find((i) => i !== second);
+    return [right, second, third as number].sort((a, b) => a - b).map((at, i) => ({ at, name: NAMES[i] }));
+}
+const ARROW = (zh: boolean) => (zh ? '箭頭指的是多少？' : 'Which number does the arrow show?');
+const WHERE = (zh: boolean) => (zh ? '這個數在數線的哪裡？' : 'Where is this number on the line?');
+
+/** Ten steps between two neighbours: 2 and 3 (steps of 0.1) or 2.3 and 2.4 (steps of 0.01). */
+const decimalLine: Maker[] = [10, 1].flatMap((step): Maker[] => {
+    const scene = (r: Rng) => {
+        const start = step === 10 ? 100 * int(r, 0, 9) : 10 * notTen(r, 1, 98);
+        return { start, at: int(r, 1, 9), labels: [dec(start), dec(start + step * 10)] };
+    };
+    const hint = (labels: string[], zh: boolean) => (zh ? `${labels[0]} 到 ${labels[1]} 分成 10 格，一格是 ${dec(step)}` : `${labels[0]} to ${labels[1]} has 10 steps; one step is ${dec(step)}`);
+    return [
+        (r, zh) => {
+            const { start, at, labels } = scene(r);
+            const v = start + at * step;
+            return one({ ask: ARROW(zh), line: '[0]', answers: [v / 100], decimal: true, visual: { kind: 'line', ticks: 10, every: 10, labels, marks: [{ at }] }, visualFirst: true, hint: hint(labels, zh), explain: zh ? `從 ${labels[0]} 往右 ${at} 格是 ${dec(v)}` : `${at} steps to the right of ${labels[0]} is ${dec(v)}` });
+        },
+        (r, zh) => {
+            const { start, at, labels } = scene(r);
+            const v = dec(start + at * step);
+            const marks = threeTicks(r, at, 10);
+            const right = marks.find((m) => m.at === at)?.name;
+            return one({ ask: WHERE(zh), line: v, options: marks.map((m) => m.name), right, visual: { kind: 'line', ticks: 10, every: 10, labels, marks }, visualFirst: true, hint: hint(labels, zh), explain: zh ? `${v} 在 ${labels[0]} 右邊第 ${at} 格` : `${v} is ${at} steps to the right of ${labels[0]}` });
+        },
+    ];
+});
+
 // ---------- fractions ----------
 
 const frac = (n: number, d: number) => `{${n}/${d}}`;
@@ -231,6 +298,30 @@ const fractionForms: Maker[] = [
         return one({ ask: zh ? '這是哪一種分數？' : 'What kind of number is this?', line: text, options: names, right: names[at], hint: zh ? '比較分子和分母：分子和分母一樣大也算假分數' : 'Compare top and bottom; when they are equal it is improper too', explain: `${text} ${zh ? '是' : 'is a'}${zh ? '' : names[at] === 'improper fraction' ? 'n ' : ' '}${names[at]}` });
     },
 ];
+
+/** The number line from 0 to 2 or 3, each whole cut into d steps. */
+const fractionLine: Maker[] = [2, 3].flatMap((wholes): Maker[] => {
+    const scene = (r: Rng) => {
+        const d = int(r, 3, wholes === 2 ? 8 : 5);
+        const ticks = wholes * d;
+        const at = pick(r, Array.from({ length: ticks - 1 }, (_, i) => i + 1).filter((i) => i % d !== 0));
+        return { d, ticks, at, labels: Array.from({ length: wholes + 1 }, (_, i) => String(i)) };
+    };
+    const hint = (d: number, zh: boolean) => (zh ? `0 到 1 分成 ${d} 格，一格是 {1/${d}}。從 0 開始數幾格？` : `One step is {1/${d}}. Count from 0`);
+    const same = (at: number, d: number) => (at > d ? `${frac(at, d)} = ${mixed(at, d)}` : frac(at, d));
+    return [
+        (r, zh) => {
+            const { d, ticks, at, labels } = scene(r);
+            return one({ ask: zh ? '箭頭指多少？（用不到的格子空著）' : 'Arrow = ? (Boxes may stay empty)', line: ANY, answers: [0, at, d], anyForm: true, visual: { kind: 'line', ticks, every: d, labels, marks: [{ at }] }, visualFirst: true, hint: hint(d, zh), explain: zh ? `從 0 往右 ${at} 格：${same(at, d)}` : `${at} steps from 0: ${same(at, d)}` });
+        },
+        (r, zh) => {
+            const { d, ticks, at, labels } = scene(r);
+            const marks = threeTicks(r, at, ticks);
+            const right = marks.find((m) => m.at === at)?.name;
+            return one({ ask: WHERE(zh), line: r() < 0.5 ? mixed(at, d) : frac(at, d), options: marks.map((m) => m.name), right, visual: { kind: 'line', ticks, every: d, labels, marks }, visualFirst: true, hint: hint(d, zh), explain: zh ? `從 0 往右 ${at} 格：${same(at, d)}` : `${at} steps from 0: ${same(at, d)}` });
+        },
+    ];
+});
 
 const sameDenominator: Maker[] = [
     (r, zh) => {
@@ -313,9 +404,10 @@ const easyWays: Maker[] = [
 
 const MAKERS: Record<string, Maker[]> = {
     g_o4: easyWays,
-    g_u1: conversions(LENGTH), g_u2: conversions(MASS), g_u3: conversions(TIME), g_u4: compoundSums,
-    g_dc1: placeValue, g_dc2: compareDecimals, g_dc3: decimalSums, g_dc4: decimalTimes,
-    g_f1: fractionForms, g_f2: sameDenominator, g_f3: fractionTimes, g_f4: equalFractions,
+    g_u1: [...conversions(LENGTH), toCm, toKm], g_u2: conversions(MASS), g_u3: conversions(TIME),
+    g_u4: compoundSums([LENGTH[0], LENGTH[0], LENGTH[1], ...MASS]), g_u5: [...compoundSums([TIME[1], TIME[2]]), elapsed],
+    g_dc1: placeValue, g_dc2: compareDecimals, g_dc3: decimalSums, g_dc4: [...decimalTimes, tenDecimalTimes], g_dc5: decimalLine,
+    g_f1: fractionForms, g_f2: sameDenominator, g_f3: fractionTimes, g_f4: equalFractions, g_f5: fractionLine,
 };
 
 /** Two-step questions come in shorter sessions. */
@@ -323,7 +415,7 @@ export const unitCount = (skillId: string): number => (skillId === 'g_o4' ? 6 : 
 
 /** A mix of all forms of the skill without repeating a question. */
 export function buildUnitSession(skillId: string, lang: Language, rng: Rng): UnitQuestion[] {
-    const makers = MAKERS[skillId] ?? MAKERS.g_u1;
+    const makers = MAKERS[skillId];
     const total = unitCount(skillId);
     const out: UnitQuestion[] = [];
     const seen = new Set<string>();
@@ -331,7 +423,7 @@ export function buildUnitSession(skillId: string, lang: Language, rng: Rng): Uni
         for (const make of mix(rng, makers)) {
             if (out.length >= total) break;
             const q = make(rng, lang !== 'en');
-            const id = q.parts[0].ask + q.parts[0].line + (q.parts[0].visual?.kind === 'grid' ? q.parts[0].visual.hundredths : '') + (q.parts[0].line === '' ? [...(q.parts[0].options ?? [])].sort().join() : '');
+            const id = q.parts[0].ask + q.parts[0].line + (q.parts[0].visual?.kind === 'grid' || q.parts[0].visual?.kind === 'line' ? JSON.stringify(q.parts[0].visual) : '') + (q.parts[0].line === '' ? [...(q.parts[0].options ?? [])].sort().join() : '');
             if (seen.has(id)) continue;
             seen.add(id);
             out.push(q);

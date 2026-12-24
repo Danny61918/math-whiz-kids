@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apply, buildOrderSession, collapse, readyOps, whyNot, type Op, type Token } from './orderOps';
+import { ORDER_COUNT, apply, buildOrderSession, collapse, readyOps, whyNot, type Op, type Token } from './orderOps';
 
 function seeded(seed: number) {
     let s = seed;
@@ -36,8 +36,9 @@ describe('order of operations', () => {
         expect(whyNot([2, '+', 3, '×', 4], 1)).toBe('times');
         expect(whyNot([9, '−', 3, '+', 4], 3)).toBe('left');
     });
-    it.each(['g_o1', 'g_o2', 'g_o3'])('%s: every allowed order gives whole positive steps and the right result', (id) => {
+    it.each(['g_o5', 'g_o1', 'g_o2', 'g_o3'])('%s: every allowed order gives whole positive steps and the right result', (id) => {
         for (let seed = 1; seed <= 200; seed++) {
+            expect(buildOrderSession(id, seeded(seed))).toHaveLength(ORDER_COUNT);
             for (const tokens of buildOrderSession(id, seeded(seed))) expect([...results(tokens)], tokens.join(' ')).toEqual([reference(tokens)]);
         }
     });

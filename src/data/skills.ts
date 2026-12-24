@@ -10,6 +10,8 @@ export interface Skill {
     multiplier: number;
     /** Unlock chain / recommendation track. Absent = 'main'. */
     track?: 'main' | 'table' | 'word' | 'unit';
+    /** Where the topic is taught in the 南一 textbook ('4A-9' = first term, unit 9), revision of earlier years, or beyond the book. */
+    book?: `4${'A' | 'B'}-${number}` | 'review' | 'extra';
 }
 
 export const skills: Skill[] = [
@@ -26,16 +28,16 @@ export const skills: Skill[] = [
     { id: 'k_add_11_18', mode: 'kinder', nameKey: 'skill_k_add_11_18', order: 11, multiplier: 1.3 },
     { id: 'k_sub_11_18', mode: 'kinder', nameKey: 'skill_k_sub_11_18', order: 12, multiplier: 1.3 },
     { id: 'k_mixed', mode: 'kinder', nameKey: 'skill_k_mixed', order: 13, multiplier: 1.3 },
-    { id: 'g_add_4', mode: 'grade4', nameKey: 'skill_g_add_4', order: 1, multiplier: 1.2 },
-    { id: 'g_sub_4', mode: 'grade4', nameKey: 'skill_g_sub_4', order: 2, multiplier: 1.2 },
-    { id: 'g_add_6', mode: 'grade4', nameKey: 'skill_g_add_6', order: 3, multiplier: 1.4 },
-    { id: 'g_sub_6', mode: 'grade4', nameKey: 'skill_g_sub_6', order: 4, multiplier: 1.4 },
-    { id: 'g_mul_21', mode: 'grade4', nameKey: 'skill_g_mul_21', order: 5, multiplier: 1.3 },
-    { id: 'g_mul_32', mode: 'grade4', nameKey: 'skill_g_mul_32', order: 6, multiplier: 1.6 },
-    { id: 'g_mul_42', mode: 'grade4', nameKey: 'skill_g_mul_42', order: 7, multiplier: 1.8 },
-    { id: 'g_div_21', mode: 'grade4', nameKey: 'skill_g_div_21', order: 8, multiplier: 1.4 },
-    { id: 'g_div_32', mode: 'grade4', nameKey: 'skill_g_div_32', order: 9, multiplier: 1.8 },
-    { id: 'g_div_41', mode: 'grade4', nameKey: 'skill_g_div_41', order: 10, multiplier: 1.6 },
+    { id: 'g_add_4', mode: 'grade4', nameKey: 'skill_g_add_4', order: 1, multiplier: 1.2, book: 'review' },
+    { id: 'g_sub_4', mode: 'grade4', nameKey: 'skill_g_sub_4', order: 2, multiplier: 1.2, book: 'review' },
+    { id: 'g_add_6', mode: 'grade4', nameKey: 'skill_g_add_6', order: 3, multiplier: 1.4, book: '4A-1' },
+    { id: 'g_sub_6', mode: 'grade4', nameKey: 'skill_g_sub_6', order: 4, multiplier: 1.4, book: '4A-1' },
+    { id: 'g_mul_21', mode: 'grade4', nameKey: 'skill_g_mul_21', order: 5, multiplier: 1.3, book: 'review' },
+    { id: 'g_mul_32', mode: 'grade4', nameKey: 'skill_g_mul_32', order: 6, multiplier: 1.6, book: '4A-2' },
+    { id: 'g_mul_42', mode: 'grade4', nameKey: 'skill_g_mul_42', order: 7, multiplier: 1.8, book: '4A-2' },
+    { id: 'g_div_21', mode: 'grade4', nameKey: 'skill_g_div_21', order: 8, multiplier: 1.4, book: 'review' },
+    { id: 'g_div_32', mode: 'grade4', nameKey: 'skill_g_div_32', order: 9, multiplier: 1.8, book: '4A-4' },
+    { id: 'g_div_41', mode: 'grade4', nameKey: 'skill_g_div_41', order: 10, multiplier: 1.6, book: '4A-4' },
 ];
 
 /** Kinder skills outside the unlock chain. They never appear in skillsForMode(). */
@@ -59,37 +61,41 @@ export const wordSkills: Skill[] = [
 ];
 export const isWordSkill = (id: string): boolean => wordSkills.some((s) => s.id === id);
 
-/** Other grade 4 topics. Each has its own unlock chain. */
+/** Other grade 4 topics in the order of the 南一 textbook (first term units 6, 8, 9, 10). Each has its own unlock chain. */
 export const unitGroups: { id: string; titleKey: TranslationKey; icon: string; skills: Skill[] }[] = [
-    { id: 'order', titleKey: 'unit_order', icon: '🧮', skills: [
-        { id: 'g_o1', mode: 'grade4', nameKey: 'skill_g_o1', order: 1, multiplier: 1.7, track: 'unit' },
-        { id: 'g_o2', mode: 'grade4', nameKey: 'skill_g_o2', order: 2, multiplier: 1.7, track: 'unit' },
-        { id: 'g_o3', mode: 'grade4', nameKey: 'skill_g_o3', order: 3, multiplier: 1.8, track: 'unit' },
-        { id: 'g_o4', mode: 'grade4', nameKey: 'skill_g_o4', order: 4, multiplier: 1.7, track: 'unit' },
+    { id: 'fraction', titleKey: 'unit_fraction', icon: '🍕', skills: [
+        { id: 'g_f1', mode: 'grade4', nameKey: 'skill_g_f1', order: 1, multiplier: 1.1, track: 'unit', book: '4A-6' },
+        { id: 'g_f5', mode: 'grade4', nameKey: 'skill_g_f5', order: 2, multiplier: 1.1, track: 'unit', book: '4A-6' },
+        { id: 'g_f2', mode: 'grade4', nameKey: 'skill_g_f2', order: 3, multiplier: 1.2, track: 'unit', book: '4B-3' },
+        { id: 'g_f3', mode: 'grade4', nameKey: 'skill_g_f3', order: 4, multiplier: 1.3, track: 'unit', book: '4B-3' },
+        { id: 'g_f4', mode: 'grade4', nameKey: 'skill_g_f4', order: 5, multiplier: 1.2, track: 'unit', book: '4B-8' },
     ] },
-    { id: 'measure', titleKey: 'unit_measure', icon: '📏', skills: [
-        { id: 'g_u1', mode: 'grade4', nameKey: 'skill_g_u1', order: 1, multiplier: 1.0, track: 'unit' },
-        { id: 'g_u2', mode: 'grade4', nameKey: 'skill_g_u2', order: 2, multiplier: 1.0, track: 'unit' },
-        { id: 'g_u3', mode: 'grade4', nameKey: 'skill_g_u3', order: 3, multiplier: 1.1, track: 'unit' },
-        { id: 'g_u4', mode: 'grade4', nameKey: 'skill_g_u4', order: 4, multiplier: 1.3, track: 'unit' },
+    { id: 'order', titleKey: 'unit_order', icon: '🧮', skills: [
+        { id: 'g_o5', mode: 'grade4', nameKey: 'skill_g_o5', order: 1, multiplier: 1.7, track: 'unit', book: '4A-8' },
+        { id: 'g_o2', mode: 'grade4', nameKey: 'skill_g_o2', order: 2, multiplier: 1.7, track: 'unit', book: '4A-8' },
+        { id: 'g_o1', mode: 'grade4', nameKey: 'skill_g_o1', order: 3, multiplier: 1.7, track: 'unit', book: '4A-8' },
+        { id: 'g_o3', mode: 'grade4', nameKey: 'skill_g_o3', order: 4, multiplier: 1.8, track: 'unit', book: 'extra' },
+        { id: 'g_o4', mode: 'grade4', nameKey: 'skill_g_o4', order: 5, multiplier: 1.7, track: 'unit', book: 'extra' },
     ] },
     { id: 'decimal', titleKey: 'unit_decimal', icon: '🔹', skills: [
-        { id: 'g_dc1', mode: 'grade4', nameKey: 'skill_g_dc1', order: 1, multiplier: 1.0, track: 'unit' },
-        { id: 'g_dc2', mode: 'grade4', nameKey: 'skill_g_dc2', order: 2, multiplier: 1.0, track: 'unit' },
-        { id: 'g_dc3', mode: 'grade4', nameKey: 'skill_g_dc3', order: 3, multiplier: 1.2, track: 'unit' },
-        { id: 'g_dc4', mode: 'grade4', nameKey: 'skill_g_dc4', order: 4, multiplier: 1.3, track: 'unit' },
+        { id: 'g_dc1', mode: 'grade4', nameKey: 'skill_g_dc1', order: 1, multiplier: 1.0, track: 'unit', book: '4A-9' },
+        { id: 'g_dc2', mode: 'grade4', nameKey: 'skill_g_dc2', order: 2, multiplier: 1.0, track: 'unit', book: '4A-9' },
+        { id: 'g_dc3', mode: 'grade4', nameKey: 'skill_g_dc3', order: 3, multiplier: 1.2, track: 'unit', book: '4A-9' },
+        { id: 'g_dc5', mode: 'grade4', nameKey: 'skill_g_dc5', order: 4, multiplier: 1.1, track: 'unit', book: '4A-9' },
+        { id: 'g_dc4', mode: 'grade4', nameKey: 'skill_g_dc4', order: 5, multiplier: 1.3, track: 'unit', book: '4B-6' },
     ] },
-    { id: 'fraction', titleKey: 'unit_fraction', icon: '🍕', skills: [
-        { id: 'g_f1', mode: 'grade4', nameKey: 'skill_g_f1', order: 1, multiplier: 1.1, track: 'unit' },
-        { id: 'g_f2', mode: 'grade4', nameKey: 'skill_g_f2', order: 2, multiplier: 1.2, track: 'unit' },
-        { id: 'g_f3', mode: 'grade4', nameKey: 'skill_g_f3', order: 3, multiplier: 1.3, track: 'unit' },
-        { id: 'g_f4', mode: 'grade4', nameKey: 'skill_g_f4', order: 4, multiplier: 1.2, track: 'unit' },
+    { id: 'measure', titleKey: 'unit_measure', icon: '📏', skills: [
+        { id: 'g_u1', mode: 'grade4', nameKey: 'skill_g_u1', order: 1, multiplier: 1.0, track: 'unit', book: '4A-10' },
+        { id: 'g_u2', mode: 'grade4', nameKey: 'skill_g_u2', order: 2, multiplier: 1.0, track: 'unit', book: 'review' },
+        { id: 'g_u4', mode: 'grade4', nameKey: 'skill_g_u4', order: 3, multiplier: 1.3, track: 'unit', book: '4A-10' },
+        { id: 'g_u3', mode: 'grade4', nameKey: 'skill_g_u3', order: 4, multiplier: 1.1, track: 'unit', book: '4B-9' },
+        { id: 'g_u5', mode: 'grade4', nameKey: 'skill_g_u5', order: 5, multiplier: 1.3, track: 'unit', book: '4B-9' },
     ] },
 ];
 export const unitSkills: Skill[] = unitGroups.flatMap((g) => g.skills);
 export const isUnitSkill = (id: string): boolean => unitSkills.some((s) => s.id === id);
 /** Skills where the child picks the order of the steps; the other units fill in boxes. */
-export const isOrderSkill = (id: string): boolean => ['g_o1', 'g_o2', 'g_o3'].includes(id);
+export const isOrderSkill = (id: string): boolean => ['g_o5', 'g_o1', 'g_o2', 'g_o3'].includes(id);
 /** The next skill of the same topic. */
 export function nextInUnit(id: string): string | undefined {
     const list = unitGroups.find((g) => g.skills.some((s) => s.id === id))?.skills ?? [];
